@@ -11,6 +11,7 @@ import {
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
@@ -101,21 +102,21 @@ export class UsersController {
       ...user,
       orgId: organization.id,
       orgName: organization.name,
-      totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
+      totalChannels: !billingLimitsApply(organization.billingRequired)
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+        (!billingLimitsApply(organization.billingRequired) ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !process.env.STRIPE_PUBLISHABLE_KEY
+      isTrailing: !billingLimitsApply(organization.billingRequired)
         ? false
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,

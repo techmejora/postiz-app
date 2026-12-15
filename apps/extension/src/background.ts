@@ -6,7 +6,7 @@ const EXTENSION_VERSION = '2.0.1';
 const REFRESH_ALARM_NAME = 'cookie-refresh';
 const STORAGE_KEY = 'refreshEntries';
 
-// The Postiz web apps the extension answers, each with the API it sends the
+// The Mejora Social web apps the extension answers, each with the API it sends the
 // refreshed cookies to: a page of another site (or of another postiz.com
 // subdomain) can't read the cookies, nor have them sent to its own server.
 // localhost is for self-hosted and local installs, so whatever runs on the

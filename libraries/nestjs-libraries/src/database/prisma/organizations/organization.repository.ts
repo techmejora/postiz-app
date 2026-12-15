@@ -5,6 +5,10 @@ import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import {
+  billingLimitsApply,
+  razorpayConfigured,
+} from '@gitroom/helpers/utils/billing.enabled';
 
 @Injectable()
 export class OrganizationRepository {
@@ -285,6 +289,21 @@ export class OrganizationRepository {
     });
   }
 
+  getSchedulingFlags(id: string) {
+    return this._organization.model.organization.findUnique({
+      where: { id },
+      select: { id: true, postsPaused: true, billingRequired: true },
+    });
+  }
+
+  setPostsPaused(id: string, postsPaused: boolean) {
+    return this._organization.model.organization.update({
+      where: { id },
+      data: { postsPaused },
+      select: { id: true, postsPaused: true },
+    });
+  }
+
   async getOrgById(id: string) {
     return this._organization.model.organization.findUnique({
       where: {
@@ -446,11 +465,12 @@ export class OrganizationRepository {
         },
         select: {
           subscription: true,
+          billingRequired: true,
         },
       });
 
     if (
-      process.env.STRIPE_PUBLISHABLE_KEY &&
+      billingLimitsApply(checkForSubscription?.billingRequired) &&
       checkForSubscription?.subscription?.subscriptionTier ===
         SubscriptionTier.STANDARD
     ) {
@@ -489,6 +509,7 @@ export class OrganizationRepository {
       data: {
         name: body.company,
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
+        billingRequired: razorpayConfigured(),
         allowTrial: true,
         isTrailing: true,
         users: {

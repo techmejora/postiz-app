@@ -10,12 +10,22 @@ import dayjs from 'dayjs';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { Organization, ShortLinkPreference, User } from '@prisma/client';
 import { AutopostService } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.service';
+import { PostsRepository } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.repository';
+import { TemporalService } from 'nestjs-temporal-core';
+import { TypedSearchAttributes } from '@temporalio/common';
+import {
+  organizationId as organizationIdSearch,
+  postId as postIdSearchParam,
+} from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 
 @Injectable()
 export class OrganizationService {
   constructor(
     private _organizationRepository: OrganizationRepository,
-    private _notificationsService: NotificationService
+    private _notificationsService: NotificationService,
+    private _postsRepository: PostsRepository,
+    private _temporalService: TemporalService
   ) {}
   async createOrgAndUser(
     body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
@@ -49,6 +59,59 @@ export class OrganizationService {
 
   getOrgById(id: string) {
     return this._organizationRepository.getOrgById(id);
+  }
+
+  getSchedulingFlags(id: string) {
+    return this._organizationRepository.getSchedulingFlags(id);
+  }
+
+  getPostsPaused(id: string) {
+    return this.getSchedulingFlags(id).then((flags) => ({
+      postsPaused: !!flags?.postsPaused,
+    }));
+  }
+
+  // Future queued posts are taken off their current workflow so a workflow
+  // that is already sleeping cannot publish while the organization is paused.
+  // Resuming starts the current workflow version for every queued root post.
+  async setPostsPaused(orgId: string, paused: boolean) {
+    await this._organizationRepository.setPostsPaused(orgId, paused);
+    const posts = await this._postsRepository.queueRoots(orgId, paused);
+    for (const post of posts) {
+      try {
+        const client = this._temporalService.client.getRawClient();
+        if (!client) {
+          continue;
+        }
+        if (paused) {
+          await client.workflow.getHandle(`post_${post.id}`).terminate(
+            'organization paused scheduled posts'
+          );
+          continue;
+        }
+        await client.workflow.signalWithStart('postWorkflowV113', {
+          workflowId: `post_${post.id}`,
+          taskQueue: 'main',
+          signal: 'poke',
+          workflowIdConflictPolicy: 'USE_EXISTING',
+          signalArgs: [],
+          args: [
+            {
+              taskQueue: post.integration.providerIdentifier
+                .split('-')[0]
+                .toLowerCase(),
+              postId: post.id,
+              organizationId: orgId,
+            },
+          ],
+          typedSearchAttributes: new TypedSearchAttributes([
+            { key: postIdSearchParam, value: post.id },
+            { key: organizationIdSearch, value: orgId },
+          ]),
+        });
+      } catch (err) {}
+    }
+    return { postsPaused: paused };
   }
 
   getOrgByIdWithSubscription(id: string) {
@@ -155,7 +218,7 @@ export class OrganizationService {
     const tier =
       // @ts-ignore
       org?.subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE');
+      (!billingLimitsApply(org.billingRequired) ? 'ULTIMATE' : 'FREE');
 
     if (!pricing[tier].team_members) {
       throw new HttpException(
@@ -168,7 +231,7 @@ export class OrganizationService {
       body.email
     );
     if (!users.length) {
-      throw new HttpException('No Postiz account found for this email', 400);
+      throw new HttpException('No Mejora Social account found for this email', 400);
     }
 
     if (users.length > 1) {

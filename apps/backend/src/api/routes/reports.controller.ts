@@ -1,0 +1,70 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpException,
+  Param,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { Organization } from '@prisma/client';
+import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
+import { ReportService } from '@gitroom/nestjs-libraries/database/prisma/reports/report.service';
+import { ReportScheduleDto } from '@gitroom/nestjs-libraries/dtos/reports/report.schedule.dto';
+
+@ApiTags('Reports')
+@Controller('/reports')
+export class ReportsController {
+  constructor(private _reportService: ReportService) {}
+
+  @Get('/export')
+  @Header('Cache-Control', 'no-store')
+  async export(
+    @GetOrgFromRequest() org: Organization,
+    @Query('format') format = 'csv',
+    @Query('days') days = '30'
+  ) {
+    const span = Number(days);
+    if (format === 'pdf') {
+      const pdf = await this._reportService.pdf(org.id, span);
+      return new StreamableFile(pdf, {
+        type: 'application/pdf',
+        disposition: 'attachment; filename="mejora-social-report.pdf"',
+      });
+    }
+    const csv = await this._reportService.csv(org.id, span);
+    return new StreamableFile(Buffer.from(csv), {
+      type: 'text/csv; charset=utf-8',
+      disposition: 'attachment; filename="mejora-social-report.csv"',
+    });
+  }
+
+  @Get('/schedules')
+  schedules(@GetOrgFromRequest() org: Organization) {
+    return this._reportService.listSchedules(org.id);
+  }
+
+  @Post('/schedules')
+  createSchedule(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: ReportScheduleDto
+  ) {
+    return this._reportService.createSchedule(org.id, body);
+  }
+
+  @Delete('/schedules/:id')
+  async removeSchedule(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    const removed = await this._reportService.removeSchedule(org.id, id);
+    if (!removed) {
+      throw new HttpException('Schedule not found', 404);
+    }
+    return removed;
+  }
+}

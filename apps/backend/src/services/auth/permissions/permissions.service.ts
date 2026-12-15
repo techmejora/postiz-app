@@ -7,6 +7,8 @@ import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/in
 import dayjs from 'dayjs';
 import { WebhooksService } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { AuthorizationActions, Sections } from './permission.exception.class';
+import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 
 export type AppAbility = Ability<[AuthorizationActions, Sections]>;
 
@@ -16,15 +18,18 @@ export class PermissionsService {
     private _subscriptionService: SubscriptionService,
     private _postsService: PostsService,
     private _integrationService: IntegrationService,
-    private _webhooksService: WebhooksService
+    private _webhooksService: WebhooksService,
+    private _organizationRepository: OrganizationRepository
   ) {}
   async getPackageOptions(orgId: string) {
     const subscription =
       await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
+    const flags = await this._organizationRepository.getSchedulingFlags(orgId);
+    const open = !billingLimitsApply(flags?.billingRequired);
 
     const tier =
       subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ? 'PRO' : 'FREE');
+      (open ? 'PRO' : 'FREE');
 
     const { channel, ...all } = pricing[tier];
     return {
@@ -39,7 +44,8 @@ export class PermissionsService {
   // how many more channels the plan takes, counted like the CHANNEL check
   // below; undefined when there is no limit
   async channelsLeft(orgId: string) {
-    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+    const flags = await this._organizationRepository.getSchedulingFlags(orgId);
+    if (!billingLimitsApply(flags?.billingRequired)) {
       return undefined;
     }
     const { subscription, options } = await this.getPackageOptions(orgId);
@@ -64,9 +70,10 @@ export class PermissionsService {
 
     const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(permission);
 
+    const flags = await this._organizationRepository.getSchedulingFlags(orgId);
     if (
       requestedPermission.length === 0 ||
-      !process.env.STRIPE_PUBLISHABLE_KEY
+      !billingLimitsApply(flags?.billingRequired)
     ) {
       for (const [action, section] of requestedPermission) {
         if (section === Sections.ADMIN && !isAdmin) {

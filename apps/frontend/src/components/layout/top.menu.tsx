@@ -82,6 +82,25 @@ export const useMenuItem = () => {
       path: '/analytics',
     },
     {
+      name: t('campaigns', 'Campaigns'),
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M3 5.5h14M3 10h14M3 14.5h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      ),
+      path: '/campaigns',
+    },
+    {
+      name: t('inbox', 'Inbox'),
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M3 6.5h14v8.2c0 .7-.6 1.3-1.3 1.3H4.3C3.6 16 3 15.4 3 14.7V6.5Z" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M3 7.2 10 12l7-4.8" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        </svg>
+      ),
+      path: '/inbox',
+    },
+    {
       name: t('automations', 'Automations'),
       hide: !automations,
       icon: (

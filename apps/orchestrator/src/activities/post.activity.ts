@@ -5,6 +5,8 @@ import {
   TemporalService,
 } from 'nestjs-temporal-core';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import {
   NotificationService,
   NotificationType,
@@ -105,8 +107,24 @@ export class PostActivity {
     private _refreshIntegrationService: RefreshIntegrationService,
     private _webhookService: WebhooksService,
     private _temporalService: TemporalService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _organizationService: OrganizationService
   ) {}
+
+  private async subscriptionBlocksPublishing(orgId: string) {
+    const flags = await this._organizationService.getSchedulingFlags(orgId);
+    if (!billingLimitsApply(flags?.billingRequired)) {
+      return false;
+    }
+    const subscription = await this._subscriptionService.getSubscription(orgId);
+    return !subscription;
+  }
+
+  @ActivityMethod()
+  async isOrganizationPostsPaused(orgId: string) {
+    const flags = await this._organizationService.getSchedulingFlags(orgId);
+    return !!flags?.postsPaused;
+  }
 
   @ActivityMethod()
   async getIntegrationById(orgId: string, id: string) {
@@ -125,7 +143,7 @@ export class PostActivity {
 
       await this._temporalService.client
         .getRawClient()
-        .workflow.signalWithStart('postWorkflowV112', {
+        .workflow.signalWithStart('postWorkflowV113', {
           workflowId: `post_${post.id}`,
           taskQueue: 'main',
           signal: 'poke',
@@ -161,13 +179,8 @@ export class PostActivity {
 
   @ActivityMethod()
   async getPost(orgId: string, postId: string) {
-    if (process.env.STRIPE_SECRET_KEY) {
-      const subscription = await this._subscriptionService.getSubscription(
-        orgId
-      );
-      if (!subscription) {
-        return false;
-      }
+    if (await this.subscriptionBlocksPublishing(orgId)) {
+      return false;
     }
     const post = await this._postService.getPostById(postId, orgId);
     if (post.deletedAt) {
@@ -179,13 +192,8 @@ export class PostActivity {
 
   @ActivityMethod()
   async getPostsList(orgId: string, postId: string) {
-    if (process.env.STRIPE_SECRET_KEY) {
-      const subscription = await this._subscriptionService.getSubscription(
-        orgId
-      );
-      if (!subscription) {
-        return [];
-      }
+    if (await this.subscriptionBlocksPublishing(orgId)) {
+      return [];
     }
 
     const getPosts = await this._postService.getPostsRecursively(
@@ -430,14 +438,8 @@ export class PostActivity {
     // the ones on their own HTTP client (x, youtube, bluesky) are still
     // narrowed down to the step they hung on.
     setHeartbeatDetails('subscription lookup');
-    if (process.env.STRIPE_SECRET_KEY) {
-      const subscription = await this._subscriptionService.getSubscription(
-        integration.organizationId
-      );
-
-      if (!subscription) {
-        throw new Error('No active subscription found for this organization.');
-      }
+    if (await this.subscriptionBlocksPublishing(integration.organizationId)) {
+      throw new Error('No active subscription found for this organization.');
     }
 
     const getIntegration = this._integrationManager.getSocialIntegration(

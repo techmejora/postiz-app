@@ -18,6 +18,7 @@ import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/n
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import {
   AutomationActionParams,
   AutomationActionType,
@@ -376,6 +377,10 @@ export class AutomationService {
     return !!automation && automation.platform === platform;
   }
 
+  listRecentActivity(orgId: string) {
+    return this._automationRepository.listRecentActivity(orgId);
+  }
+
   async getPostRuns(orgId: string, postId: string) {
     const [runs, counts] = await Promise.all([
       this._automationRepository.getPostRuns(orgId, postId),
@@ -398,28 +403,33 @@ export class AutomationService {
     const org = await this._organizationService.getOrgByIdWithSubscription(
       orgId
     );
-    const tier = org?.subscription?.subscriptionTier || 'FREE';
+    const open = !billingLimitsApply(org?.billingRequired);
+    const tier =
+      org?.subscription?.subscriptionTier || (open ? 'ULTIMATE' : 'FREE');
     return {
       subscription: org?.subscription,
       total: pricing[tier]?.automation_runs || 0,
+      open,
     };
   }
 
   async hasAutomationsPlan(orgId: string) {
-    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+    const current = await this.plan(orgId);
+    if (current.open) {
       return true;
     }
 
-    return (await this.plan(orgId)).total > 0;
+    return current.total > 0;
   }
 
   // The people this month can still reach, Infinity without billing
   async runsQuota(orgId: string) {
-    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+    const current = await this.plan(orgId);
+    if (current.open) {
       return Infinity;
     }
 
-    const { subscription, total } = await this.plan(orgId);
+    const { subscription, total } = current;
     if (!total || !subscription) {
       return 0;
     }

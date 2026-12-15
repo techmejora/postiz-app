@@ -619,4 +619,23 @@ export class AutomationRepository {
       })
     ).map((p) => p.recipientId!);
   }
+
+  // Stored comment and message events from automations that already ran.
+  // This is not a live inbox pull from the social network.
+  listRecentActivity(orgId: string) {
+    return this._automationRun.model.automationRun.findMany({
+      where: { organizationId: orgId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        platform: true,
+        senderName: true,
+        text: true,
+        status: true,
+        createdAt: true,
+        postId: true,
+      },
+    });
+  }
 }
