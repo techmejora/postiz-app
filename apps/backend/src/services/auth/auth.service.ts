@@ -15,6 +15,7 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { verifyTotp } from '@gitroom/nestjs-libraries/services/mejora/totp';
 
 @Injectable()
 export class AuthService {
@@ -95,6 +96,16 @@ export class AuthService {
 
       if (!user || !AuthChecker.comparePassword(body.password, user.password)) {
         throw new Error('Invalid user name or password');
+      }
+
+      if (user.totpEnabled) {
+        const code = (body as LoginUserDto).totpCode;
+        if (!code) {
+          throw new Error('Two-factor code required');
+        }
+        if (!verifyTotp(user.totpSecret, code)) {
+          throw new Error('Invalid two-factor code');
+        }
       }
 
       // Existing user logging in with a valid team invite: join the inviting
@@ -451,6 +462,9 @@ export class AuthService {
   private async jwt(user: User) {
     if (user.password) {
       delete user.password;
+    }
+    if (user.totpSecret) {
+      delete user.totpSecret;
     }
 
     // a user read back from a token (activation) still has its times, the

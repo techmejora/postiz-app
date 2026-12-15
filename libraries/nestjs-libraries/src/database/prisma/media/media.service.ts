@@ -4,6 +4,7 @@ import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import { generationError } from '@gitroom/nestjs-libraries/openai/generation.error';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { Organization } from '@prisma/client';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/save.media.information.dto';
 import { VideoManager } from '@gitroom/nestjs-libraries/videos/video.manager';
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
@@ -121,7 +122,7 @@ export class MediaService {
             creditId,
           };
         },
-        !!process.env.STRIPE_PUBLISHABLE_KEY
+        billingLimitsApply(org.billingRequired)
       );
 
       return generating;

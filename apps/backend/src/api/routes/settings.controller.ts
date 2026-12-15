@@ -17,6 +17,7 @@ import { AddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/add.te
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
 import { UpdateTeamMemberRoleDto } from '@gitroom/nestjs-libraries/dtos/settings/update.team.member.role.dto';
 import { ShortlinkPreferenceDto } from '@gitroom/nestjs-libraries/dtos/settings/shortlink-preference.dto';
+import { PostsPausedDto } from '@gitroom/nestjs-libraries/dtos/settings/posts-paused.dto';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
@@ -89,6 +90,20 @@ export class SettingsController {
     @Param('id') id: string
   ) {
     return this._organizationService.deleteTeamMember(org, id);
+  }
+
+  @Get('/posts-paused')
+  getPostsPaused(@GetOrgFromRequest() org: Organization) {
+    return this._organizationService.getPostsPaused(org.id);
+  }
+
+  @Post('/posts-paused')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  setPostsPaused(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: PostsPausedDto
+  ) {
+    return this._organizationService.setPostsPaused(org.id, body.postsPaused);
   }
 
   @Get('/shortlink')

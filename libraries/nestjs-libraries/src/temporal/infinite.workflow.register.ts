@@ -24,6 +24,15 @@ export class InfiniteWorkflowRegister implements OnModuleInit {
             taskQueue: 'main',
           });
       } catch (err) {}
+
+      try {
+        await this._temporalService.client
+          ?.getRawClient()
+          ?.workflow?.start('reportEmailWorkflowV1', {
+            workflowId: 'report-email-workflow-v1',
+            taskQueue: 'main',
+          });
+      } catch (err) {}
     }
   }
 }

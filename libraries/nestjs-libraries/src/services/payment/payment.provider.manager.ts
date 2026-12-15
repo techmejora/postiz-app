@@ -4,6 +4,8 @@ import {
   PaymentPlatform,
   PaymentProviderAbstract,
 } from '@gitroom/nestjs-libraries/services/payment/payment.provider.interface';
+import { RAZORPAY_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
+import { razorpayConfigured } from '@gitroom/helpers/utils/billing.enabled';
 
 @Injectable()
 export class PaymentProviderManager {
@@ -32,11 +34,17 @@ export class PaymentProviderManager {
     }));
   }
 
-  // First registered provider of a platform is the one new subscriptions use
+  // New web subscriptions use Razorpay when it is configured. Stripe stays
+  // registered for organizations that already have a Stripe subscription.
   getDefaultProvider(platform: PaymentPlatform) {
-    const found = this.getProviders().find(
+    const providers = this.getProviders().filter(
       (p) => p.provider.platform === platform
     );
+    const razorpay = providers.find((p) => p.name === RAZORPAY_PROVIDER);
+    if (platform === 'web' && razorpay && razorpayConfigured()) {
+      return razorpay;
+    }
+    const found = providers[0];
 
     if (!found) {
       throw new Error(`No payment provider registered for ${platform}`);

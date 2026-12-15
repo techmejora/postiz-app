@@ -30,7 +30,9 @@ import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
+import { ShortLinkRepository } from '@gitroom/nestjs-libraries/database/prisma/short-links/short.link.repository';
 import { ReviewAskLinkDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
+import { ReviewDecisionDto } from '@gitroom/nestjs-libraries/dtos/posts/review.decision.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 
 const pump = promisify(pipeline);
@@ -45,8 +47,18 @@ export class PublicController {
     private _postsService: PostsService,
     private _subscriptionService: SubscriptionService,
     private _automationService: AutomationService,
-    private _usersService: UsersService
+    private _usersService: UsersService,
+    private _shortLinks: ShortLinkRepository
   ) {}
+
+  @Get('/s/:code')
+  async shortLink(@Param('code') code: string, @Res() res: Response) {
+    const row = await this._shortLinks.click(code);
+    if (!row?.url) {
+      return res.status(404).send('Not found');
+    }
+    return res.redirect(row.url);
+  }
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
     if (
@@ -128,6 +140,31 @@ export class PublicController {
     }
 
     return opened;
+  }
+
+  @Get('/review/:token')
+  async review(@Param('token') token: string) {
+    const post = await this._postsService.reviewByToken(token);
+    if (!post) {
+      throw new HttpException('Not found', 404);
+    }
+    return post;
+  }
+
+  @Post('/review/:token')
+  async decideReview(
+    @Param('token') token: string,
+    @Body() body: ReviewDecisionDto
+  ) {
+    const result = await this._postsService.decideApproval(
+      token,
+      body.decision,
+      body.note
+    );
+    if (!result) {
+      throw new HttpException('Not found', 404);
+    }
+    return result;
   }
 
   @Get(`/posts/:id`)

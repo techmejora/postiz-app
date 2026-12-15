@@ -20,6 +20,11 @@ model Organization {
   deletedAt           DateTime?
   allowTrial          Boolean              @default(false)
   isTrailing          Boolean              @default(false)
+  // Organization-wide hold on scheduled publishing. Existing rows stay false.
+  postsPaused         Boolean              @default(false)
+  // Set only for organizations created while Razorpay billing is configured.
+  // Existing rows stay false and keep their current access.
+  billingRequired     Boolean              @default(false)
   shortlink           ShortLinkPreference  @default(ASK)
   autoPost            AutoPost[]
   Comments            Comments[]
@@ -47,6 +52,13 @@ model Organization {
   webhooks            Webhooks[]
   oauthApp            OAuthApp[]
   oauthAuthorizations OAuthAuthorization[]
+  campaigns           Campaign[]
+  reportSchedules     ReportSchedule[]
+  hashtagSets         HashtagSet[]
+  savedReplies        SavedReply[]
+  shortLinks          ShortLink[]
+  inboxMetas          InboxMeta[]
+  localCaptionUses    LocalCaptionUse[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -127,6 +139,9 @@ model User {
   reviewBannerClosedAt  DateTime?
   // sign-in tokens issued before it are refused (password reset, activation)
   sessionsValidAfter    DateTime?
+  // Optional authenticator-app 2FA. Login ignores these until totpEnabled is set.
+  totpSecret            String?
+  totpEnabled           Boolean              @default(false)
   oauthAuthorizations   OAuthAuthorization[]
 
   @@unique([email, providerName])
@@ -492,6 +507,11 @@ model Post {
   // the automation that runs on the comments of this post, a plain column
   // without a foreign key so adding it never locks the posts table
   automationId               String?
+  campaignId                 String?
+  approvalStatus             ApprovalStatus?
+  approvalToken              String?                   @unique
+  approvalNote               String?
+  approvalDecidedAt          DateTime?
   settings                   String?
   image                      String?
   submittedForOrderId        String?
@@ -515,8 +535,11 @@ model Post {
   submittedForOrder          Orders?                   @relation(fields: [submittedForOrderId], references: [id])
   submittedForOrganization   Organization?             @relation("submittedForOrg", fields: [submittedForOrganizationId], references: [id])
   tags                       TagsPosts[]
+  campaign                   Campaign?                 @relation(fields: [campaignId], references: [id])
 
   @@index([group])
+  @@index([campaignId])
+  @@index([approvalStatus])
   @@index([batchId])
   @@index([publishDate])
   @@index([publishDate, state, deletedAt, parentPostId, integrationId, organizationId, creationMethod])
@@ -1876,6 +1899,139 @@ enum State {
   PUBLISHED
   ERROR
   DRAFT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ShortLink {
+  id             String       @id @default(uuid())
+  organizationId String
+  code           String       @unique
+  url            String
+  clicks         Int          @default(0)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model InboxMeta {
+  id              String       @id @default(uuid())
+  organizationId  String
+  automationRunId String       @unique
+  assigneeId      String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  notes           InboxNote[]
+  replies         InboxReply[]
+
+  @@index([organizationId])
+  @@index([assigneeId])
+}
+
+model InboxNote {
+  id          String    @id @default(uuid())
+  inboxMetaId String
+  authorName  String?
+  body        String
+  createdAt   DateTime  @default(now())
+  meta        InboxMeta @relation(fields: [inboxMetaId], references: [id])
+
+  @@index([inboxMetaId])
+}
+
+model InboxReply {
+  id          String    @id @default(uuid())
+  inboxMetaId String
+  body        String
+  status      String
+  reason      String?
+  externalId  String?
+  createdAt   DateTime  @default(now())
+  meta        InboxMeta @relation(fields: [inboxMetaId], references: [id])
+
+  @@index([inboxMetaId])
+}
+
+model LocalCaptionUse {
+  id             String       @id @default(uuid())
+  organizationId String
+  kind           String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model HashtagSet {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  tags           String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@index([deletedAt])
+}
+
+model SavedReply {
+  id             String       @id @default(uuid())
+  organizationId String
+  title          String
+  body           String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@index([deletedAt])
+}
+
+model Campaign {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  color          String       @default("#612BD3")
+  startsAt       DateTime?
+  endsAt         DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  posts          Post[]
+
+  @@index([organizationId])
+  @@index([deletedAt])
+}
+
+model ReportSchedule {
+  id             String       @id @default(uuid())
+  organizationId String
+  email          String
+  cadence        String       @default("WEEKLY")
+  dayOfWeek      Int          @default(1)
+  hourUtc        Int          @default(4)
+  dayOfMonth     Int?
+  enabled        Boolean      @default(true)
+  lastSentAt     DateTime?
+  lastError      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@index([enabled, deletedAt])
 }
 
 enum SubscriptionTier {

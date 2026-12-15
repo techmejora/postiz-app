@@ -12,6 +12,8 @@ import {
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration, Organization } from '@prisma/client';
+import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
 import dayjs from 'dayjs';
 import { timer } from '@gitroom/helpers/utils/timer';
@@ -49,7 +51,8 @@ export class IntegrationService {
     @Inject(forwardRef(() => RefreshIntegrationService))
     private _refreshIntegrationService: RefreshIntegrationService,
     private _temporalService: TemporalService,
-    private _encryptionService: EncryptionService
+    private _encryptionService: EncryptionService,
+    private _organizationRepository: OrganizationRepository
   ) {}
 
   async changeActiveCron(orgId: string) {
@@ -569,8 +572,9 @@ export class IntegrationService {
     const integrations = (
       await this._integrationRepository.getIntegrationsList(org)
     ).filter((f) => !f.disabled);
+    const flags = await this._organizationRepository.getSchedulingFlags(org);
     if (
-      !!process.env.STRIPE_PUBLISHABLE_KEY &&
+      billingLimitsApply(flags?.billingRequired) &&
       integrations.length >= totalChannels
     ) {
       throw new Error('You have reached the maximum number of channels');
@@ -801,7 +805,7 @@ export class IntegrationService {
     return { success: !failed.length, failed };
   }
 
-  // Connect links (public API): the link opens a Postiz page that explains what
+  // Connect links (public API): the link opens a Mejora Social page that explains what
   // connecting the channel means, and only from there the person is sent to
   // the platform. Like the invite links of the dashboard, only providers that
   // connect with a plain redirect can be linked.

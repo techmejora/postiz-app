@@ -18,6 +18,7 @@ import weekOfYear from 'dayjs/plugin/weekOfYear';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
+import { randomBytes } from 'crypto';
 import { capitalize } from 'lodash';
 import { CreateTagDto } from '@gitroom/nestjs-libraries/dtos/posts/create.tag.dto';
 import {
@@ -75,6 +76,8 @@ export class PostsRepository {
         state: 'QUEUE',
         deletedAt: null,
         parentPostId: null,
+        organization: { postsPaused: false },
+        NOT: { approvalStatus: 'PENDING' },
       },
       select: {
         id: true,
@@ -426,6 +429,9 @@ export class PostsRepository {
           releaseURL: true,
           releaseId: true,
           state: true,
+          approvalStatus: true,
+          approvalToken: true,
+          campaignId: true,
           intervalInDays: true,
           group: true,
           creationMethod: true,
@@ -1556,5 +1562,114 @@ export class PostsRepository {
         },
       },
     });
+  }
+
+  queueRoots(orgId: string, futureOnly: boolean) {
+    return this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        deletedAt: null,
+        parentPostId: null,
+        state: 'QUEUE',
+        NOT: { approvalStatus: 'PENDING' },
+        ...(futureOnly ? { publishDate: { gt: new Date() } } : {}),
+      },
+      select: {
+        id: true,
+        integration: { select: { providerIdentifier: true } },
+      },
+    });
+  }
+
+  async assignCampaign(orgId: string, postId: string, campaignId: string) {
+    const campaign = await this._post.model.post.findFirst({
+      where: { id: postId, organizationId: orgId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!campaign) {
+      return null;
+    }
+    return this._post.model.post.update({
+      where: { id: postId },
+      data: { campaignId },
+      select: { id: true, campaignId: true },
+    });
+  }
+
+  async holdForApproval(orgId: string, postId: string) {
+    const existing = await this._post.model.post.findFirst({
+      where: { id: postId, organizationId: orgId },
+      select: { approvalToken: true },
+    });
+    if (!existing) {
+      return null;
+    }
+    return this._post.model.post.update({
+      where: { id: postId },
+      data: {
+        state: 'DRAFT',
+        approvalStatus: 'PENDING',
+        approvalToken: existing.approvalToken || randomBytes(24).toString('hex'),
+        approvalDecidedAt: null,
+        approvalNote: null,
+      },
+      select: { id: true, approvalToken: true },
+    });
+  }
+
+  reviewByToken(token: string) {
+    return this._post.model.post.findFirst({
+      where: { approvalToken: token, deletedAt: null },
+      select: {
+        id: true,
+        organizationId: true,
+        content: true,
+        publishDate: true,
+        state: true,
+        approvalStatus: true,
+        approvalNote: true,
+        image: true,
+        integration: {
+          select: {
+            id: true,
+            name: true,
+            picture: true,
+            providerIdentifier: true,
+          },
+        },
+      },
+    });
+  }
+
+  async decideApproval(
+    token: string,
+    decision: 'approve' | 'reject',
+    note?: string
+  ) {
+    const post = await this.reviewByToken(token);
+    if (!post) {
+      return null;
+    }
+    if (post.approvalStatus !== 'PENDING') {
+      return { already: true, post };
+    }
+    const approved = decision === 'approve';
+    const updated = await this._post.model.post.update({
+      where: { id: post.id },
+      data: {
+        approvalStatus: approved ? 'APPROVED' : 'REJECTED',
+        approvalNote: note || null,
+        approvalDecidedAt: new Date(),
+        ...(approved ? { state: 'QUEUE' } : { state: 'DRAFT' }),
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        state: true,
+        approvalStatus: true,
+        integration: { select: { providerIdentifier: true } },
+      },
+    });
+    return { already: false, post: updated };
   }
 }

@@ -12,6 +12,11 @@ import {
   ReviewAskLinkDto,
 } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
 import { createHmac, timingSafeEqual } from 'crypto';
+import {
+  generateTotpSecret,
+  otpauthUrl,
+  verifyTotp,
+} from '@gitroom/nestjs-libraries/services/mejora/totp';
 import dayjs from 'dayjs';
 
 @Injectable()
@@ -74,8 +79,8 @@ export class UsersService {
           this._notificationService
             .sendEmail(
               account.email,
-              'Your Postiz login was changed',
-              `An administrator changed the login for your Postiz account. ` +
+              'Your Mejora Social login was changed',
+              `An administrator changed the login for your Mejora Social account. ` +
                 `You can now sign in using ${account.email}. ` +
                 `Your subscription and plan were not changed by this switch — ` +
                 `if you intended to cancel a subscription, please do that ` +
@@ -186,7 +191,7 @@ export class UsersService {
     return this._usersRepository.updateTimezone(userId, body);
   }
 
-  // Asked on the hosted Postiz only (billing on), never on a self-hosted
+  // Asked on the hosted Mejora Social only (billing on), never on a self-hosted
   // install. Every user is asked on the same schedule, whatever their posts
   // did: review platforms don't allow asking only the customers who are happy
   private reviewAskSettings() {
@@ -318,7 +323,7 @@ export class UsersService {
 
       return `
       <div style="margin-top: 32px; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-        <div style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 4px;">How is Postiz working for you?</div>
+        <div style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 4px;">How is Mejora Social working for you?</div>
         <div style="font-size: 14px; color: #4b5563; margin-bottom: 16px;">We'd love an honest review on ${platform}. It takes about 2 minutes.</div>
         <a href="${this.reviewAskLink(
           userId,
@@ -336,5 +341,27 @@ export class UsersService {
       this._logger.error(`Could not prepare the review ask of ${userId}`, err);
       return '';
     }
+  }
+
+  async beginTotp(userId: string, email: string) {
+    const secret = generateTotpSecret();
+    await this._usersRepository.setTotpSecret(userId, secret);
+    return { otpauth: otpauthUrl(secret, email), secret };
+  }
+
+  async enableTotp(userId: string, code: string) {
+    const row = await this._usersRepository.getTotp(userId);
+    if (!verifyTotp(row?.totpSecret, code)) {
+      return null;
+    }
+    return this._usersRepository.enableTotp(userId);
+  }
+
+  async disableTotp(userId: string, code: string) {
+    const row = await this._usersRepository.getTotp(userId);
+    if (!row?.totpEnabled || !verifyTotp(row.totpSecret, code)) {
+      return null;
+    }
+    return this._usersRepository.disableTotp(userId);
   }
 }

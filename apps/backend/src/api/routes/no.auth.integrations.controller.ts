@@ -13,6 +13,7 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { ConnectIntegrationDto } from '@gitroom/nestjs-libraries/dtos/integrations/connect.integration.dto';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
 import { ApiTags } from '@nestjs/swagger';
 import { NotEnoughScopesFilter } from '@gitroom/nestjs-libraries/integrations/integration.missing.scopes';
@@ -231,7 +232,7 @@ export class NoAuthIntegrationsController {
     }
 
     if (
-      process.env.STRIPE_PUBLISHABLE_KEY &&
+      billingLimitsApply(org.billingRequired) &&
       org.isTrailing &&
       (await this._integrationService.checkPreviousConnections(
         org.id,
@@ -333,7 +334,7 @@ export class NoAuthIntegrationsController {
       );
       if (!ability.can(AuthorizationActions.Create, Sections.CHANNEL)) {
         throw new NotEnoughScopes(
-          'This Postiz workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added'
+          'This Mejora Social workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added'
         );
       }
     }
@@ -509,7 +510,7 @@ export class NoAuthIntegrationsController {
   }
 
   // The page of a connect link (POST /public/v1/integrations/connect), the
-  // person who opens it may have no Postiz account
+  // person who opens it may have no Mejora Social account
   @Get('/public/connect/:token')
   getConnectLink(@Param('token') token: string) {
     return this._integrationService.getConnectLink(token);
@@ -540,7 +541,7 @@ export class NoAuthIntegrationsController {
     );
     if (!ability.can(AuthorizationActions.Create, Sections.CHANNEL)) {
       throw new HttpException(
-        'This Postiz workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added',
+        'This Mejora Social workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added',
         400
       );
     }

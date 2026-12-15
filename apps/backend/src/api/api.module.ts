@@ -57,6 +57,12 @@ import { FarcasterProvider } from '@gitroom/backend/services/auth/providers/farc
 import { WalletProvider } from '@gitroom/backend/services/auth/providers/wallet.provider';
 import { OauthProvider } from '@gitroom/backend/services/auth/providers/oauth.provider';
 import { StripeController } from '@gitroom/backend/api/routes/stripe.controller';
+import { CampaignsController } from '@gitroom/backend/api/routes/campaigns.controller';
+import { ReportsController } from '@gitroom/backend/api/routes/reports.controller';
+import { TimingController } from '@gitroom/backend/api/routes/timing.controller';
+import { InboxController } from '@gitroom/backend/api/routes/inbox.controller';
+import { LibraryController } from '@gitroom/backend/api/routes/library.controller';
+import { RazorpayProvider } from '@gitroom/nestjs-libraries/services/payment/providers/razorpay.provider';
 
 const authenticatedController = [
   UsersController,
@@ -80,6 +86,11 @@ const authenticatedController = [
   OAuthAuthorizedController,
   AnnouncementsController,
   AdminController,
+  CampaignsController,
+  ReportsController,
+  TimingController,
+  InboxController,
+  LibraryController,
 ];
 @Module({
   imports: [UploadModule],
@@ -107,6 +118,7 @@ const authenticatedController = [
   providers: [
     AuthService,
     StripeService,
+    RazorpayProvider,
     PaymentService,
     PaymentProviderManager,
     RevenueCatProvider,

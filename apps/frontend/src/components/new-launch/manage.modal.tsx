@@ -25,6 +25,7 @@ import {
 } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
 import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
+import useSWR from 'swr';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import {
   DatePicker,
@@ -70,6 +71,7 @@ import {
 } from '@gitroom/frontend/components/ui/bottom.sheet.component';
 import { useHasScroll } from '@gitroom/frontend/components/ui/is.scroll.hook';
 import { useShortlinkPreference } from '@gitroom/frontend/components/settings/shortlink-preference.component';
+import { LibraryInsert } from '@gitroom/frontend/components/new-launch/library.insert';
 import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import SafeImage from '@gitroom/react/helpers/safe.image';
@@ -84,6 +86,19 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const fetch = useFetch();
   const ref = useRef(null);
   const existingData = useExistingData();
+  const [requireApproval, setRequireApproval] = useState(
+    existingData?.posts?.[0]?.approvalStatus === 'PENDING'
+  );
+  const [campaignId, setCampaignId] = useState(
+    existingData?.posts?.[0]?.campaignId || ''
+  );
+  const campaignsLoad = useCallback(async () => {
+    return (await fetch('/campaigns')).json();
+  }, []);
+  const { data: campaigns } = useSWR(
+    props.dummy ? null : 'composer-campaigns',
+    campaignsLoad
+  );
   const [loading, setLoading] = useState(false);
   const toaster = useToaster();
   const modal = useModals();
@@ -308,7 +323,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     <div className="mt-[10px] text-[14px]">
                       {t(
                         'delete_published_post_note',
-                        'A published post is removed from Postiz only and stays live where it was published.'
+                        'A published post is removed from Mejora Social only and stays live where it was published.'
                       )}
                     </div>
                   )}
@@ -369,7 +384,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           (existingData.posts?.[0]?.state === 'PUBLISHED'
             ? ` ${t(
                 'delete_this_published_post_note',
-                'It is removed from Postiz only and stays live where it was published.'
+                'It is removed from Mejora Social only and stays live where it was published.'
               )}`
             : ''),
         t('yes_delete_it', 'Yes, delete it!')
@@ -883,6 +898,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         ...(republish ? { republish } : {}),
         ...(repeater ? { inter: repeater } : {}),
         tags,
+        ...(requireApproval ? { requireApproval: true } : {}),
+        ...(campaignId ? { campaignId } : {}),
         shortLink,
         date: date.utc().format('YYYY-MM-DDTHH:mm:ss'),
         posts,
@@ -971,6 +988,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       ref,
       repeater,
       tags,
+      requireApproval,
+      campaignId,
       date,
       channelDates,
       current,
@@ -1283,7 +1302,60 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 }}
               />
             )}
+            {!dummy && (
+              <select
+                value={campaignId}
+                onChange={(event) => setCampaignId(event.target.value)}
+                className="h-[40px] rounded-[8px] bg-newBgColorInner border border-newTableBorder px-[8px] text-[14px]"
+              >
+                <option value="">{t('no_campaign', 'No campaign')}</option>
+                {(campaigns || []).map((campaign: { id: string; name: string }) => (
+                  <option key={campaign.id} value={campaign.id}>
+                    {campaign.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!dummy && (
+              <label className="flex items-center gap-[8px] text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={requireApproval}
+                  onChange={(event) => setRequireApproval(event.target.checked)}
+                />
+                {t('require_client_approval', 'Client approval')}
+              </label>
+            )}
+            {existingData?.posts?.[0]?.approvalToken && (
+              <div className="text-[12px] text-textItemBlur max-w-[240px] break-all">
+                {t('review_link', 'Review link')}: /review/
+                {existingData.posts[0].approvalToken}
+              </div>
+            )}
 
+            {!dummy && <LibraryInsert />}
+            {!dummy && (
+              <button
+                type="button"
+                className="h-[40px] px-[10px] rounded-[8px] border border-newTableBorder text-[13px]"
+                onClick={async () => {
+                  const first = document.querySelector('textarea');
+                  const topic = first?.value || 'update';
+                  const result = await (
+                    await fetch('/posts/generator/local', {
+                      method: 'POST',
+                      body: JSON.stringify({ content: topic }),
+                    })
+                  ).json();
+                  if (result?.captions?.[0]?.post) {
+                    const tags = result.captions[0].hashtags || '';
+                    alert(`${result.captions[0].post}\n${tags}\nLocal uses: ${result.used}`);
+                  }
+                }}
+              >
+                {t('local_caption', 'Local caption')}
+              </button>
+            )}
             {!dummy && (
               <RepeatComponent repeat={repeater} onChange={setRepeater} />
             )}

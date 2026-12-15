@@ -2,6 +2,7 @@ import {
   IsDefined,
   IsEmail,
   IsIn,
+  IsOptional,
   IsString,
   MinLength,
   ValidateIf,
@@ -35,6 +36,10 @@ export class LoginUserDto {
   @IsEmail()
   @IsDefined()
   email: string;
+
+  @IsOptional()
+  @IsString()
+  totpCode?: string;
 
   datafast_visitor_id: string;
 }

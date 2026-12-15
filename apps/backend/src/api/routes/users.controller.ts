@@ -11,6 +11,7 @@ import {
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
+import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
@@ -97,25 +98,27 @@ export class UsersController {
 
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
+    const { password, totpSecret, ...safeUser } = user;
     return {
-      ...user,
+      ...safeUser,
+      totpEnabled: !!user.totpEnabled,
       orgId: organization.id,
       orgName: organization.name,
-      totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
+      totalChannels: !billingLimitsApply(organization.billingRequired)
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+        (!billingLimitsApply(organization.billingRequired) ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !process.env.STRIPE_PUBLISHABLE_KEY
+      isTrailing: !billingLimitsApply(organization.billingRequired)
         ? false
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,
@@ -469,5 +472,34 @@ export class UsersController {
     res.status(200).json({
       track: uniqueId,
     });
+  }
+
+  @Post('/2fa/setup')
+  setupTotp(@GetUserFromRequest() user: User) {
+    return this._userService.beginTotp(user.id, user.email);
+  }
+
+  @Post('/2fa/enable')
+  async enableTotp(
+    @GetUserFromRequest() user: User,
+    @Body() body: { code: string }
+  ) {
+    const enabled = await this._userService.enableTotp(user.id, body.code);
+    if (!enabled) {
+      throw new HttpException('Invalid two-factor code', 400);
+    }
+    return { totpEnabled: true };
+  }
+
+  @Post('/2fa/disable')
+  async disableTotp(
+    @GetUserFromRequest() user: User,
+    @Body() body: { code: string }
+  ) {
+    const disabled = await this._userService.disableTotp(user.id, body.code);
+    if (!disabled) {
+      throw new HttpException('Invalid two-factor code', 400);
+    }
+    return { totpEnabled: false };
   }
 }

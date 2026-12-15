@@ -1,0 +1,72 @@
+import { createHmac, timingSafeEqual } from 'crypto';
+
+export function razorpaySignature(body: string, secret: string) {
+  return createHmac('sha256', secret).update(body).digest('hex');
+}
+
+export function razorpaySignatureMatches(
+  body: string,
+  secret: string,
+  header?: string | null
+) {
+  if (!header || !secret) {
+    return false;
+  }
+  const expected = Buffer.from(razorpaySignature(body, secret));
+  const received = Buffer.from(header);
+  if (expected.length !== received.length) {
+    return false;
+  }
+  return timingSafeEqual(expected, received);
+}
+
+export interface RazorpaySubscriptionResult {
+  id: string;
+  short_url?: string;
+  status?: string;
+  customer_id?: string;
+}
+
+// Calls Razorpay only when the caller passes keys and a fetch implementation.
+// This module does not read credentials and does not call the network itself.
+export async function createRazorpaySubscription(input: {
+  keyId: string;
+  keySecret: string;
+  planId: string;
+  organizationId: string;
+  tier: string;
+  period?: 'MONTHLY' | 'YEARLY';
+  fetchImpl: typeof fetch;
+}) {
+  const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString(
+    'base64'
+  );
+  const response = await input.fetchImpl(
+    'https://api.razorpay.com/v1/subscriptions',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        plan_id: input.planId,
+        total_count: 120,
+        customer_notify: 1,
+        notes: {
+          organizationId: input.organizationId,
+          tier: input.tier,
+          period: input.period || 'MONTHLY',
+        },
+      }),
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      (data as { error?: { description?: string } })?.error?.description ||
+      'Razorpay subscription was not created';
+    throw new Error(message);
+  }
+  return data as RazorpaySubscriptionResult;
+}

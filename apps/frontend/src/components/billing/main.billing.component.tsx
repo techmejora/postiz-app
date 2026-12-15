@@ -11,6 +11,10 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
 import { capitalize } from 'lodash';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
+import {
+  inrMonthlyPrice,
+  inrYearlyPrice,
+} from '@gitroom/nestjs-libraries/services/mejora/inr.pricing';
 import { FAQComponent } from '@gitroom/frontend/components/billing/faq.component';
 import { useBillingFeatures } from '@gitroom/frontend/components/billing/first.billing.component';
 import { BillingHistory } from '@gitroom/frontend/components/billing/billing.history.component';
@@ -243,10 +247,22 @@ const PlanCard: FC<{
   action: PlanAction;
   loading: boolean;
   disabled: boolean;
+  currency?: string;
+  label?: string;
   note?: React.ReactNode;
 }> = (props) => {
-  const { name, price, yearly, current, action, loading, disabled, note } =
-    props;
+  const {
+    name,
+    price,
+    yearly,
+    current,
+    action,
+    loading,
+    disabled,
+    note,
+    currency,
+    label,
+  } = props;
   const t = useT();
   const features = useBillingFeatures(name);
 
@@ -277,7 +293,7 @@ const PlanCard: FC<{
         />
       ))}
       <div className="flex items-center justify-between gap-[8px] min-h-[26px]">
-        <div className="text-[18px] font-[600]">{capitalize(name)}</div>
+        <div className="text-[18px] font-[600]">{label || capitalize(name)}</div>
         {current && (
           <div className="flex items-center gap-[6px] h-[26px] px-[10px] rounded-full bg-white/15 text-[12px] font-[600] uppercase whitespace-nowrap">
             <span className="w-[6px] h-[6px] rounded-full bg-[#32D583]" />
@@ -287,7 +303,8 @@ const PlanCard: FC<{
       </div>
       <div className="flex items-baseline gap-[6px]">
         <div className="text-[40px] leading-[48px] font-[600] tracking-tight">
-          ${price}
+          {currency === 'INR' ? '₹' : '$'}
+          {price}
         </div>
         <div
           className={clsx(
@@ -427,9 +444,22 @@ const Accept: FC<{ resolve: (res: boolean) => void }> = ({ resolve }) => {
 };
 export const MainBillingComponent: FC<{
   sub?: SubscriptionWithPlatform;
+  planPrices?: {
+    name: string;
+    label?: string;
+    month_price?: number;
+    year_price?: number;
+    yearlyAvailable?: boolean;
+  }[];
 }> = (props) => {
-  const { sub } = props;
-  const { isGeneral } = useVariables();
+  const { sub, planPrices } = props;
+  const { isGeneral, billingCurrency } = useVariables();
+  const inr = billingCurrency === 'INR';
+  const yearlyReady =
+    inr &&
+    Array.isArray(planPrices) &&
+    planPrices.length > 0 &&
+    planPrices.every((plan) => plan.yearlyAvailable);
   const { mutate } = useSWRConfig();
   const fetch = useFetch();
   const toast = useToaster();
@@ -605,7 +635,7 @@ export const MainBillingComponent: FC<{
                 renewal?.unpaid
                   ? t(
                       'billing_cancel_unpaid_confirmation',
-                      'Your last payment did not go through, so cancelling takes effect immediately: you will lose access to Postiz as soon as you confirm, are you sure?'
+                      'Your last payment did not go through, so cancelling takes effect immediately: you will lose access to Mejora Social as soon as you confirm, are you sure?'
                     )
                   : 'Are you sure you want to cancel your subscription?'
               }
@@ -695,7 +725,12 @@ export const MainBillingComponent: FC<{
           await fetch('/billing/subscribe', {
             method: 'POST',
             body: JSON.stringify({
-              period: monthlyOrYearly === 'on' ? 'YEARLY' : 'MONTHLY',
+              period:
+                yearlyReady && monthlyOrYearly === 'on'
+                  ? 'YEARLY'
+                  : inr || monthlyOrYearly !== 'on'
+                  ? 'MONTHLY'
+                  : 'YEARLY',
               utm,
               billing,
               ...(dub ? { dub } : {}),
@@ -774,7 +809,7 @@ export const MainBillingComponent: FC<{
         }
         setLoading(false);
       },
-    [monthlyOrYearly, subscription, user, utm, paymentAction, renewal]
+    [monthlyOrYearly, subscription, user, utm, paymentAction, renewal, yearlyReady, inr]
   );
   if (user?.isLifetime) {
     router.replace('/');
@@ -804,10 +839,15 @@ export const MainBillingComponent: FC<{
       </div>
     );
   }
-  const yearly = monthlyOrYearly === 'on';
+  const yearly = (!inr || yearlyReady) && monthlyOrYearly === 'on';
   const tiers = Object.keys(pricing);
   const currentTier = subscription?.subscriptionTier || 'FREE';
-  const plans = tiers.filter((name) => !isGeneral || name !== 'FREE');
+  const plans = tiers.filter((name) => {
+    if (inr) {
+      return ['STANDARD', 'TEAM', 'PRO'].includes(name);
+    }
+    return !isGeneral || name !== 'FREE';
+  });
 
   const planAction = (name: string): PlanAction => {
     if (currentPackage === name && subscription?.cancelAt) {
@@ -888,6 +928,7 @@ export const MainBillingComponent: FC<{
           >
             {t('billing_monthly', 'Monthly')}
           </div>
+          {(!inr || yearlyReady) && (
           <div
             onClick={() => setMonthlyOrYearly('on')}
             className={clsx(
@@ -900,6 +941,7 @@ export const MainBillingComponent: FC<{
               {t('billing_20_percent_off', '20% Off')}
             </div>
           </div>
+          )}
         </div>
       </div>
       {subscription?.cancelAt && isGeneral && (
@@ -934,7 +976,22 @@ export const MainBillingComponent: FC<{
               key={name}
               name={name}
               price={
-                yearly ? pricing[name].year_price : pricing[name].month_price
+                inr
+                  ? (Array.isArray(planPrices)
+                      ? planPrices.find((tier) => tier.name === name)?.[
+                          yearly ? 'year_price' : 'month_price'
+                        ]
+                      : undefined) ??
+                    (yearly ? inrYearlyPrice(name) : inrMonthlyPrice(name))
+                  : yearly
+                  ? pricing[name].year_price
+                  : pricing[name].month_price
+              }
+              currency={billingCurrency}
+              label={
+                inr && Array.isArray(planPrices)
+                  ? planPrices.find((tier) => tier.name === name)?.label
+                  : undefined
               }
               yearly={yearly}
               current={currentPackage === name}
