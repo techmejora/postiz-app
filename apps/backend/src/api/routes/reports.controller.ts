@@ -36,6 +36,16 @@ export class ReportsController {
         disposition: 'attachment; filename="mejora-social-report.pdf"',
       });
     }
+    if (format === 'png' || format === 'jpg') {
+      const image =
+        format === 'png'
+          ? await this._reportService.png(org.id, span)
+          : await this._reportService.jpg(org.id, span);
+      return new StreamableFile(image, {
+        type: format === 'png' ? 'image/png' : 'image/jpeg',
+        disposition: `attachment; filename="mejora-social-report.${format === 'png' ? 'png' : 'jpg'}"`,
+      });
+    }
     const csv = await this._reportService.csv(org.id, span);
     return new StreamableFile(Buffer.from(csv), {
       type: 'text/csv; charset=utf-8',

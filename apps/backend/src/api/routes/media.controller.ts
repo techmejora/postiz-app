@@ -27,6 +27,11 @@ import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/save.media.information.dto';
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { VideoFunctionDto } from '@gitroom/nestjs-libraries/dtos/videos/video.function.dto';
+import sharp from 'sharp';
+import { spawn } from 'child_process';
+import { mkdtemp, readFile, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 @ApiTags('Media')
 @Controller('/media')
@@ -174,6 +179,95 @@ export class MediaController {
     @Body() body: SaveMediaInformationDto
   ) {
     return this._mediaService.saveMediaInformation(org.id, body);
+  }
+
+  @Post('/import-url')
+  async importUrl(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: { url: string }
+  ) {
+    if (!body.url || !body.url.startsWith('https://')) {
+      throw new BadRequestException('Use a public https URL');
+    }
+    const path = await this.storage.uploadSimple(body.url);
+    return this._mediaService.saveFile(
+      org.id,
+      path.split('/').pop() || 'import',
+      path,
+      'Imported file'
+    );
+  }
+
+  @Post('/suggestions')
+  async suggestions(@GetOrgFromRequest() org: Organization) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#612BD3"/><stop offset="1" stop-color="#FC69FF"/></linearGradient></defs><rect width="1080" height="1080" fill="url(#g)"/><text x="80" y="540" fill="white" font-size="84" font-family="sans-serif">Mejora Social</text></svg>`;
+    const png = await sharp(Buffer.from(svg)).png().toBuffer();
+    const dataUrl = `data:image/png;base64,${png.toString('base64')}`;
+    const path = await this.storage.uploadSimple(dataUrl);
+    const graphic = await this._mediaService.saveFile(
+      org.id,
+      path.split('/').pop() || 'graphic.png',
+      path,
+      'Mejora Social graphic'
+    );
+    const library = await this._mediaService.getMedia(org.id, 1);
+    return {
+      source: 'local',
+      graphic,
+      library,
+    };
+  }
+
+  @Post('/video-frame')
+  @UseInterceptors(FileInterceptor('file', streamUploadOptions()))
+  async videoFrame(
+    @GetOrgFromRequest() org: Organization,
+    @UploadedFile('file') file: Express.Multer.File,
+    @Body('seconds') seconds = '1'
+  ) {
+    if (!file?.path) {
+      throw new BadRequestException('Upload a video file');
+    }
+    const at = Math.max(0, Number(seconds) || 0);
+    const dir = await mkdtemp(join(tmpdir(), 'mejora-frame-'));
+    const out = join(dir, 'frame.jpg');
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn('ffmpeg', [
+          '-y',
+          '-ss',
+          String(at),
+          '-i',
+          file.path,
+          '-frames:v',
+          '1',
+          out,
+        ]);
+        child.on('error', reject);
+        child.on('close', (code) => {
+          if (code === 0) {
+            resolve();
+          } else {
+            reject(new Error('ffmpeg failed'));
+          }
+        });
+      });
+    } catch (err) {
+      await rm(dir, { recursive: true, force: true });
+      throw new BadRequestException(
+        'ffmpeg is not available or could not read this video. Upload a PNG or JPEG thumbnail instead.'
+      );
+    }
+    const bytes = await readFile(out);
+    await rm(dir, { recursive: true, force: true });
+    const dataUrl = `data:image/jpeg;base64,${bytes.toString('base64')}`;
+    const path = await this.storage.uploadSimple(dataUrl);
+    return this._mediaService.saveFile(
+      org.id,
+      path.split('/').pop() || 'frame.jpg',
+      path,
+      'Video frame'
+    );
   }
 
   @Post('/upload-simple')

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Mejora Social",
+  "version": "0.1.0",
+  "description": "Send the current page into Mejora Social. Load this folder unpacked. It is not published to a store.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Mejora Social"
+  },
+  "permissions": ["activeTab", "storage"]
+}

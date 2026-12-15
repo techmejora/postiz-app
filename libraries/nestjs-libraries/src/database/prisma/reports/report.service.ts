@@ -9,6 +9,7 @@ import {
   renderTextPdf,
   toCsv,
 } from '@gitroom/nestjs-libraries/services/mejora/report.document';
+import sharp from 'sharp';
 
 @Injectable()
 export class ReportService {
@@ -51,6 +52,37 @@ export class ReportService {
   async csv(orgId: string, days: number) {
     const report = await this.rows(orgId, days);
     return toCsv(report.rows);
+  }
+
+  private async image(orgId: string, days: number, format: 'png' | 'jpeg') {
+    const report = await this.rows(orgId, days);
+    const lines = [
+      'Mejora Social report',
+      `Last ${report.span} days · ${report.rows.length} posts`,
+      ...report.rows.slice(0, 18).map((row) => {
+        return `${row.publishDate.slice(0, 16)}  ${row.channel}  ${row.state}`;
+      }),
+    ];
+    const text = lines
+      .map((line, index) => {
+        const y = 40 + index * 28;
+        const safe = line
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .slice(0, 90);
+        return `<text x="24" y="${y}" font-size="16" font-family="sans-serif" fill="#1f1630">${safe}</text>`;
+      })
+      .join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="640"><rect width="100%" height="100%" fill="#fff7fb"/>${text}</svg>`;
+    return sharp(Buffer.from(svg)).toFormat(format).toBuffer();
+  }
+
+  async png(orgId: string, days: number) {
+    return this.image(orgId, days, 'png');
+  }
+
+  async jpg(orgId: string, days: number) {
+    return this.image(orgId, days, 'jpeg');
   }
 
   async pdf(orgId: string, days: number) {

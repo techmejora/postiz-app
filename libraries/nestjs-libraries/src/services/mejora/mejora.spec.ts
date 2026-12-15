@@ -6,6 +6,8 @@ import {
 } from './best.time.ts';
 import { inrMonthlyPrice, inrYearlyPrice, razorpayPlanId } from './inr.pricing.ts';
 import { totpCode, verifyTotp } from './totp.ts';
+import { sentimentOf, suggestReply } from './sentiment.ts';
+import { localCaptions, localHashtags } from './local.copy.ts';
 import { renderTextPdf, toCsv } from './report.document.ts';
 import {
   createRazorpaySubscription,
@@ -51,6 +53,25 @@ describe('best time', () => {
       engagementFromAnalytics([{ total: '12' }, { total: '3' }]),
       15
     );
+  });
+});
+
+describe('local tools', () => {
+  it('scores sentiment and writes a reply without a model', () => {
+    assert.equal(sentimentOf('this is great'), 'positive');
+    assert.equal(sentimentOf('this is terrible'), 'negative');
+    assert.equal(sentimentOf('hello there'), 'neutral');
+    const saved = suggestReply('thanks', [{ title: 'thanks', body: 'Saved line' }]);
+    assert.equal(saved.text, 'Saved line');
+    assert.equal(saved.source, 'saved_reply');
+  });
+
+  it('builds captions and hashtags from the topic', () => {
+    const tags = localHashtags('Launch week for social teams');
+    assert.ok(tags.some((tag) => tag.startsWith('#')));
+    const captions = localCaptions('Launch week');
+    assert.equal(captions.length, 3);
+    assert.match(captions[0].post, /Launch week/);
   });
 });
 

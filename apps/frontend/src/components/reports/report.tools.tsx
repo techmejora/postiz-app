@@ -8,7 +8,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 const download = async (
   fetch: (url: string, options?: RequestInit) => Promise<Response>,
-  format: 'csv' | 'pdf'
+  format: 'csv' | 'pdf' | 'png' | 'jpg'
 ) => {
   const response = await fetch(`/reports/export?format=${format}&days=30`);
   const blob = await response.blob();
@@ -78,6 +78,20 @@ export const ReportTools = () => {
           onClick={() => download(fetch, 'pdf')}
         >
           {t('export_pdf', 'Export PDF')}
+        </button>
+        <button
+          type="button"
+          className="h-[36px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px]"
+          onClick={() => download(fetch, 'png')}
+        >
+          PNG
+        </button>
+        <button
+          type="button"
+          className="h-[36px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px]"
+          onClick={() => download(fetch, 'jpg')}
+        >
+          JPG
         </button>
       </div>
       <div className="text-[14px] text-textItemBlur">

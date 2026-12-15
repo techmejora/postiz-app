@@ -1,8 +1,8 @@
 # Social inbox
 
-Mejora Social does not ship a live social inbox in this change. The Inbox screen lists comment and message events that automations have already stored. If no automation has run, the list is empty. Those rows are real records. They are not sample data.
+The inbox lists events automations have already stored. Sentiment and suggested replies are calculated in this app. Assignment and internal notes are stored here. A reply to Facebook or Instagram is attempted only with the channel's existing comment method, and a failure is saved as not delivered. X is not contacted. A live pull of every comment still needs each network to approve its own API.
 
-A live inbox that reads comments and replies from the networks needs permissions this install does not request for a general comment browser.
+A live pull of comments that never arrived as an automation event still needs each network's own approval.
 
 ## Meta (Facebook Pages and Instagram)
 

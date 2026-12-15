@@ -1335,6 +1335,28 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
             {!dummy && <LibraryInsert />}
             {!dummy && (
+              <button
+                type="button"
+                className="h-[40px] px-[10px] rounded-[8px] border border-newTableBorder text-[13px]"
+                onClick={async () => {
+                  const first = document.querySelector('textarea');
+                  const topic = first?.value || 'update';
+                  const result = await (
+                    await fetch('/posts/generator/local', {
+                      method: 'POST',
+                      body: JSON.stringify({ content: topic }),
+                    })
+                  ).json();
+                  if (result?.captions?.[0]?.post) {
+                    const tags = result.captions[0].hashtags || '';
+                    alert(`${result.captions[0].post}\n${tags}\nLocal uses: ${result.used}`);
+                  }
+                }}
+              >
+                {t('local_caption', 'Local caption')}
+              </button>
+            )}
+            {!dummy && (
               <RepeatComponent repeat={repeater} onChange={setRepeater} />
             )}
           </div>

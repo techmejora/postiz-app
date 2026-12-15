@@ -56,6 +56,9 @@ model Organization {
   reportSchedules     ReportSchedule[]
   hashtagSets         HashtagSet[]
   savedReplies        SavedReply[]
+  shortLinks          ShortLink[]
+  inboxMetas          InboxMeta[]
+  localCaptionUses    LocalCaptionUse[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -1902,6 +1905,67 @@ enum ApprovalStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+model ShortLink {
+  id             String       @id @default(uuid())
+  organizationId String
+  code           String       @unique
+  url            String
+  clicks         Int          @default(0)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model InboxMeta {
+  id              String       @id @default(uuid())
+  organizationId  String
+  automationRunId String       @unique
+  assigneeId      String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  notes           InboxNote[]
+  replies         InboxReply[]
+
+  @@index([organizationId])
+  @@index([assigneeId])
+}
+
+model InboxNote {
+  id          String    @id @default(uuid())
+  inboxMetaId String
+  authorName  String?
+  body        String
+  createdAt   DateTime  @default(now())
+  meta        InboxMeta @relation(fields: [inboxMetaId], references: [id])
+
+  @@index([inboxMetaId])
+}
+
+model InboxReply {
+  id          String    @id @default(uuid())
+  inboxMetaId String
+  body        String
+  status      String
+  reason      String?
+  externalId  String?
+  createdAt   DateTime  @default(now())
+  meta        InboxMeta @relation(fields: [inboxMetaId], references: [id])
+
+  @@index([inboxMetaId])
+}
+
+model LocalCaptionUse {
+  id             String       @id @default(uuid())
+  organizationId String
+  kind           String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
 }
 
 model HashtagSet {
