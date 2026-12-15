@@ -39,4 +39,8 @@ export class CampaignService {
   remove(orgId: string, id: string) {
     return this._campaignRepository.remove(orgId, id);
   }
+
+  stats(orgId: string, id: string) {
+    return this._campaignRepository.stats(orgId, id);
+  }
 }

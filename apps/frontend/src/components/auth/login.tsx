@@ -21,11 +21,13 @@ type Inputs = {
   password: string;
   providerToken: '';
   provider: 'LOCAL';
+  totpCode?: string;
 };
 export function Login() {
   const t = useT();
   const [loading, setLoading] = useState(false);
   const [notActivated, setNotActivated] = useState(false);
+  const [needsTotp, setNeedsTotp] = useState(false);
   const {
     isGeneral,
     neynarClientId,
@@ -58,6 +60,11 @@ export function Login() {
       const errorMessage = await login.text();
       if (errorMessage === 'User is not activated') {
         setNotActivated(true);
+      } else if (errorMessage === 'Two-factor code required') {
+        setNeedsTotp(true);
+        form.setError('totpCode', {
+          message: t('two_factor_required', 'Enter the code from your authenticator app'),
+        });
       } else {
         form.setError('email', {
           message: errorMessage,
@@ -116,6 +123,15 @@ export function Login() {
                   type="password"
                   placeholder={t('label_password', 'Password')}
                 />
+                {needsTotp && (
+                  <Input
+                    label="Authenticator code"
+                    translationKey="label_totp"
+                    {...form.register('totpCode')}
+                    autoComplete="one-time-code"
+                    placeholder={t('authenticator_code', '6-digit code')}
+                  />
+                )}
               </div>
               {notActivated && (
                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-[10px] p-4 mb-4">

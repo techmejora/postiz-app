@@ -10,8 +10,11 @@ import {
 import { RAZORPAY_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
 import { razorpayConfigured } from '@gitroom/helpers/utils/billing.enabled';
 import {
+  INR_CHECKOUT_TIERS,
+  INR_PLAN_LABELS,
   inrMonthlyPrice,
-  isInrPlanTier,
+  inrYearlyPrice,
+  isInrCheckoutTier,
   razorpayPlanId,
 } from '@gitroom/nestjs-libraries/services/mejora/inr.pricing';
 import {
@@ -60,7 +63,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       const organizationId = subscription?.notes?.organizationId as
         | string
         | undefined;
-      const tier = isInrPlanTier(subscription?.notes?.tier)
+      const tier = isInrCheckoutTier(subscription?.notes?.tier)
         ? subscription.notes.tier
         : 'STANDARD';
       const active = [
@@ -82,7 +85,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
           subscription.id,
           pricing[tier].channel || 0,
           tier,
-          'MONTHLY',
+          subscription?.notes?.period === 'YEARLY' ? 'YEARLY' : 'MONTHLY',
           null
         );
         if (subscription.customer_id) {
@@ -108,12 +111,16 @@ export class RazorpayProvider extends PaymentProviderAbstract {
   }
 
   override async getPackages() {
-    return ['STANDARD', 'TEAM', 'PRO', 'ULTIMATE'].map((tier) => ({
+    return INR_CHECKOUT_TIERS.map((tier) => ({
       name: tier,
-      period: 'MONTHLY',
+      label: INR_PLAN_LABELS[tier],
       currency: 'INR',
       month_price: inrMonthlyPrice(tier),
-      plan_id: razorpayPlanId(tier) || null,
+      year_price: inrYearlyPrice(tier),
+      yearlyAvailable: !!razorpayPlanId(tier, 'YEARLY'),
+      channels: pricing[tier].channel,
+      seats: pricing[tier].seats,
+      plan_id: razorpayPlanId(tier, 'MONTHLY') || null,
     }));
   }
 
@@ -127,13 +134,16 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     if (!razorpayConfigured()) {
       throw new HttpException('Billing is not configured', 400);
     }
-    if (body.period !== 'MONTHLY') {
-      throw new HttpException('Razorpay billing is monthly', 400);
+    if (body.period !== 'MONTHLY' && body.period !== 'YEARLY') {
+      throw new HttpException('Unknown billing period', 400);
     }
-    if (!isInrPlanTier(body.billing)) {
+    if (!isInrCheckoutTier(body.billing)) {
       throw new HttpException('Unknown plan', 400);
     }
-    const planId = razorpayPlanId(body.billing);
+    const planId = razorpayPlanId(body.billing, body.period);
+    if (body.period === 'YEARLY' && !planId) {
+      throw new HttpException('Yearly billing is not configured', 400);
+    }
     if (!planId) {
       throw new HttpException(
         `Set ${body.billing} Razorpay plan id before checkout`,
@@ -147,6 +157,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       planId,
       organizationId,
       tier: body.billing,
+      period: body.period,
       fetchImpl: fetch,
     });
 

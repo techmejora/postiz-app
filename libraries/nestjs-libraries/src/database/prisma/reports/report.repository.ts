@@ -64,6 +64,7 @@ export class ReportRepository {
         cadence: true,
         dayOfWeek: true,
         hourUtc: true,
+        dayOfMonth: true,
         enabled: true,
         lastSentAt: true,
         lastError: true,
@@ -73,7 +74,13 @@ export class ReportRepository {
 
   createSchedule(
     orgId: string,
-    body: { email: string; dayOfWeek: number; hourUtc: number }
+    body: {
+      email: string;
+      dayOfWeek: number;
+      hourUtc: number;
+      cadence?: string;
+      dayOfMonth?: number | null;
+    }
   ) {
     return this._schedule.model.reportSchedule.create({
       data: {
@@ -81,8 +88,17 @@ export class ReportRepository {
         email: body.email,
         dayOfWeek: body.dayOfWeek,
         hourUtc: body.hourUtc,
+        cadence: body.cadence || 'WEEKLY',
+        dayOfMonth: body.dayOfMonth ?? null,
       },
-      select: { id: true, email: true, dayOfWeek: true, hourUtc: true },
+      select: {
+        id: true,
+        email: true,
+        cadence: true,
+        dayOfWeek: true,
+        hourUtc: true,
+        dayOfMonth: true,
+      },
     });
   }
 
@@ -116,6 +132,20 @@ export class ReportRepository {
         organizationId: true,
         email: true,
       },
+    });
+  }
+
+  dueMonthly(dayOfMonth: number, hourUtc: number, notSentSince: Date) {
+    return this._schedule.model.reportSchedule.findMany({
+      where: {
+        enabled: true,
+        deletedAt: null,
+        cadence: 'MONTHLY',
+        dayOfMonth,
+        hourUtc,
+        OR: [{ lastSentAt: null }, { lastSentAt: { lt: notSentSince } }],
+      },
+      select: { id: true, organizationId: true, email: true },
     });
   }
 

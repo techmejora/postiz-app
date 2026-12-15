@@ -74,12 +74,24 @@ export class ReportService {
 
   createSchedule(
     orgId: string,
-    body: { email: string; dayOfWeek: number; hourUtc: number }
+    body: {
+      email: string;
+      dayOfWeek: number;
+      hourUtc: number;
+      cadence?: 'WEEKLY' | 'MONTHLY';
+      dayOfMonth?: number;
+    }
   ) {
+    const cadence = body.cadence === 'MONTHLY' ? 'MONTHLY' : 'WEEKLY';
     return this._reportRepository.createSchedule(orgId, {
       email: body.email,
       dayOfWeek: Math.min(Math.max(body.dayOfWeek, 0), 6),
       hourUtc: Math.min(Math.max(body.hourUtc, 0), 23),
+      cadence,
+      dayOfMonth:
+        cadence === 'MONTHLY'
+          ? Math.min(Math.max(body.dayOfMonth || 1, 1), 28)
+          : null,
     });
   }
 
@@ -91,11 +103,18 @@ export class ReportService {
   // recorded and skipped; it does not throw.
   async sendDue() {
     const now = new Date();
-    const due = await this._reportRepository.dueSchedules(
-      now.getUTCDay(),
-      now.getUTCHours(),
-      new Date(now.getTime() - 6 * 24 * 3600 * 1000)
-    );
+    const due = [
+      ...(await this._reportRepository.dueSchedules(
+        now.getUTCDay(),
+        now.getUTCHours(),
+        new Date(now.getTime() - 6 * 24 * 3600 * 1000)
+      )),
+      ...(await this._reportRepository.dueMonthly(
+        now.getUTCDate(),
+        now.getUTCHours(),
+        new Date(now.getTime() - 20 * 24 * 3600 * 1000)
+      )),
+    ];
     for (const schedule of due) {
       try {
         if (!this._emailService.hasProvider()) {

@@ -3,7 +3,10 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class CampaignRepository {
-  constructor(private _campaign: PrismaRepository<'campaign'>) {}
+  constructor(
+    private _campaign: PrismaRepository<'campaign'>,
+    private _post: PrismaRepository<'post'>
+  ) {}
 
   list(orgId: string) {
     return this._campaign.model.campaign.findMany({
@@ -94,6 +97,37 @@ export class CampaignRepository {
       data: { deletedAt: new Date() },
       select: { id: true },
     });
+  }
+
+  async stats(orgId: string, id: string) {
+    const campaign = await this.findActive(orgId, id);
+    if (!campaign) {
+      return null;
+    }
+    const posts = await this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        campaignId: id,
+        deletedAt: null,
+        parentPostId: null,
+      },
+      select: {
+        state: true,
+        integration: { select: { name: true, providerIdentifier: true } },
+      },
+    });
+    const byState: Record<string, number> = {};
+    const byChannel: Record<string, number> = {};
+    for (const post of posts) {
+      byState[post.state] = (byState[post.state] || 0) + 1;
+      const channel = post.integration?.name || 'Unknown';
+      byChannel[channel] = (byChannel[channel] || 0) + 1;
+    }
+    return {
+      posts: posts.length,
+      byState,
+      byChannel,
+    };
   }
 
   findActive(orgId: string, id: string) {

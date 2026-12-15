@@ -71,6 +71,7 @@ import {
 } from '@gitroom/frontend/components/ui/bottom.sheet.component';
 import { useHasScroll } from '@gitroom/frontend/components/ui/is.scroll.hook';
 import { useShortlinkPreference } from '@gitroom/frontend/components/settings/shortlink-preference.component';
+import { LibraryInsert } from '@gitroom/frontend/components/new-launch/library.insert';
 import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import SafeImage from '@gitroom/react/helpers/safe.image';
@@ -1332,6 +1333,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               </div>
             )}
 
+            {!dummy && <LibraryInsert />}
             {!dummy && (
               <RepeatComponent repeat={repeater} onChange={setRepeater} />
             )}

@@ -19,6 +19,15 @@ import { CampaignDto } from '@gitroom/nestjs-libraries/dtos/campaigns/campaign.d
 export class CampaignsController {
   constructor(private _campaignService: CampaignService) {}
 
+  @Get('/:id/stats')
+  async stats(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
+    const stats = await this._campaignService.stats(org.id, id);
+    if (!stats) {
+      throw new HttpException('Campaign not found', 404);
+    }
+    return stats;
+  }
+
   @Get()
   list(@GetOrgFromRequest() org: Organization) {
     return this._campaignService.list(org.id);

@@ -19,6 +19,7 @@ export const CampaignsComponent = () => {
   const fetch = useFetch();
   const toaster = useToaster();
   const { data, mutate } = useCampaigns();
+  const [stats, setStats] = useState<Record<string, string>>({});
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -95,16 +96,33 @@ export const CampaignsComponent = () => {
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                className="text-[#FF3F3F] text-[14px]"
-                onClick={async () => {
-                  await fetch(`/campaigns/${campaign.id}`, { method: 'DELETE' });
-                  mutate();
-                }}
-              >
-                {t('delete', 'Delete')}
-              </button>
+              <div className="flex items-center gap-[12px]">
+                <button
+                  type="button"
+                  className="text-[14px]"
+                  onClick={async () => {
+                    const body = await (
+                      await fetch(`/campaigns/${campaign.id}/stats`)
+                    ).json();
+                    setStats((current) => ({
+                      ...current,
+                      [campaign.id]: `${body.posts || 0} posts`,
+                    }));
+                  }}
+                >
+                  {stats[campaign.id] || t('campaign_analytics', 'Analytics')}
+                </button>
+                <button
+                  type="button"
+                  className="text-[#FF3F3F] text-[14px]"
+                  onClick={async () => {
+                    await fetch(`/campaigns/${campaign.id}`, { method: 'DELETE' });
+                    mutate();
+                  }}
+                >
+                  {t('delete', 'Delete')}
+                </button>
+              </div>
             </div>
           )
         )}

@@ -61,6 +61,7 @@ import { CampaignsController } from '@gitroom/backend/api/routes/campaigns.contr
 import { ReportsController } from '@gitroom/backend/api/routes/reports.controller';
 import { TimingController } from '@gitroom/backend/api/routes/timing.controller';
 import { InboxController } from '@gitroom/backend/api/routes/inbox.controller';
+import { LibraryController } from '@gitroom/backend/api/routes/library.controller';
 import { RazorpayProvider } from '@gitroom/nestjs-libraries/services/payment/providers/razorpay.provider';
 
 const authenticatedController = [
@@ -89,6 +90,7 @@ const authenticatedController = [
   ReportsController,
   TimingController,
   InboxController,
+  LibraryController,
 ];
 @Module({
   imports: [UploadModule],

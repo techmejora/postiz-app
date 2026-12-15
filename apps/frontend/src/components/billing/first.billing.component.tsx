@@ -385,7 +385,13 @@ export const useBillingFeatures = (tier: string) => {
           : currentPricing.posts_per_month,
     });
 
-    if (currentPricing.team_members) {
+    if (currentPricing.seats) {
+      list.push({
+        key: 'billing_users',
+        defaultValue: currentPricing.seats === 1 ? 'user' : 'users',
+        prefix: currentPricing.seats,
+      });
+    } else if (currentPricing.team_members) {
       list.push({
         key: 'billing_unlimited_team_members',
         defaultValue: 'Unlimited team members',

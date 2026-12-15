@@ -35,6 +35,7 @@ export async function createRazorpaySubscription(input: {
   planId: string;
   organizationId: string;
   tier: string;
+  period?: 'MONTHLY' | 'YEARLY';
   fetchImpl: typeof fetch;
 }) {
   const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString(
@@ -55,6 +56,7 @@ export async function createRazorpaySubscription(input: {
         notes: {
           organizationId: input.organizationId,
           tier: input.tier,
+          period: input.period || 'MONTHLY',
         },
       }),
     }

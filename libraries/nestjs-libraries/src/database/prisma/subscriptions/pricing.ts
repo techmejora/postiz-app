@@ -5,6 +5,8 @@ export interface PricingInnerInterface {
   channel?: number;
   posts_per_month: number;
   team_members: boolean;
+  // Included people on the plan, counting the owner. Unset means no numeric cap.
+  seats?: number;
   community_features: boolean;
   featured_by_gitroom: boolean;
   ai: boolean;
@@ -26,7 +28,8 @@ export const pricing: PricingInterface = {
     current: 'FREE',
     month_price: 0,
     year_price: 0,
-    channel: 0,
+    channel: 2,
+    seats: 1,
     image_generation_count: 0,
     posts_per_month: 0,
     team_members: false,
@@ -46,7 +49,8 @@ export const pricing: PricingInterface = {
     current: 'STANDARD',
     month_price: 29,
     year_price: 278,
-    channel: 5,
+    channel: 7,
+    seats: 1,
     posts_per_month: 1000000,
     image_generation_count: 20,
     team_members: false,
@@ -66,7 +70,8 @@ export const pricing: PricingInterface = {
     current: 'TEAM',
     month_price: 39,
     year_price: 374,
-    channel: 10,
+    channel: 15,
+    seats: 3,
     posts_per_month: 1000000,
     image_generation_count: 100,
     community_features: true,
@@ -86,7 +91,8 @@ export const pricing: PricingInterface = {
     current: 'PRO',
     month_price: 49,
     year_price: 470,
-    channel: 30,
+    channel: 40,
+    seats: 10,
     posts_per_month: 1000000,
     image_generation_count: 300,
     community_features: true,

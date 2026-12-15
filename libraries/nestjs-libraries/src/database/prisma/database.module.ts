@@ -27,6 +27,8 @@ import { CampaignService } from '@gitroom/nestjs-libraries/database/prisma/campa
 import { ReportRepository } from '@gitroom/nestjs-libraries/database/prisma/reports/report.repository';
 import { ReportService } from '@gitroom/nestjs-libraries/database/prisma/reports/report.service';
 import { TimingService } from '@gitroom/nestjs-libraries/database/prisma/timing/timing.service';
+import { LibraryRepository } from '@gitroom/nestjs-libraries/database/prisma/library/library.repository';
+import { LibraryService } from '@gitroom/nestjs-libraries/database/prisma/library/library.service';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { AttributionProviderManager } from '@gitroom/nestjs-libraries/services/attribution/attribution.provider.manager';
 import { LeadJourneyProvider } from '@gitroom/nestjs-libraries/services/attribution/providers/leadjourney.provider';
@@ -99,6 +101,8 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     ReportRepository,
     ReportService,
     TimingService,
+    LibraryRepository,
+    LibraryService,
     AttributionService,
     AttributionProviderManager,
     LeadJourneyProvider,

@@ -25,6 +25,7 @@ export const ReportTools = () => {
   const t = useT();
   const toaster = useToaster();
   const [email, setEmail] = useState('');
+  const [cadence, setCadence] = useState<'WEEKLY' | 'MONTHLY'>('WEEKLY');
   const load = useCallback(async () => {
     return (await fetch('/reports/schedules')).json();
   }, []);
@@ -35,7 +36,13 @@ export const ReportTools = () => {
   const save = useCallback(async () => {
     const response = await fetch('/reports/schedules', {
       method: 'POST',
-      body: JSON.stringify({ email, dayOfWeek: 1, hourUtc: 4 }),
+      body: JSON.stringify({
+        email,
+        dayOfWeek: 1,
+        hourUtc: 4,
+        cadence,
+        dayOfMonth: 1,
+      }),
     });
     if (!response.ok) {
       toaster.show(t('report_schedule_failed', 'Could not save the schedule'), 'warning');
@@ -50,7 +57,7 @@ export const ReportTools = () => {
       ),
       'success'
     );
-  }, [email, fetch, mutate, toaster, t]);
+  }, [email, cadence, fetch, mutate, toaster, t]);
 
   return (
     <div className="bg-newBgColorInner border border-newTableBorder rounded-[12px] p-[20px] flex flex-col gap-[12px]">
@@ -82,6 +89,16 @@ export const ReportTools = () => {
             )}
       </div>
       <div className="flex gap-[8px] flex-wrap">
+        <select
+          value={cadence}
+          onChange={(event) =>
+            setCadence(event.target.value as 'WEEKLY' | 'MONTHLY')
+          }
+          className="h-[36px] px-[12px] rounded-[8px] bg-newBgColor border border-newTableBorder text-[14px]"
+        >
+          <option value="WEEKLY">{t('weekly', 'Weekly')}</option>
+          <option value="MONTHLY">{t('monthly', 'Monthly')}</option>
+        </select>
         <input
           value={email}
           onChange={(event) => setEmail(event.target.value)}
@@ -98,10 +115,10 @@ export const ReportTools = () => {
       </div>
       <div className="flex flex-col gap-[6px]">
         {(data?.schedules || []).map(
-          (schedule: { id: string; email: string; dayOfWeek: number; hourUtc: number; lastError?: string }) => (
+          (schedule: { id: string; email: string; cadence?: string; dayOfWeek: number; hourUtc: number; lastError?: string }) => (
             <div key={schedule.id} className="text-[14px] flex items-center gap-[8px]">
               <span>
-                {schedule.email} · day {schedule.dayOfWeek} · {schedule.hourUtc}:00 UTC
+                {schedule.email} · {schedule.cadence || 'WEEKLY'} · {schedule.hourUtc}:00 UTC
                 {schedule.lastError ? ` · ${schedule.lastError}` : ''}
               </span>
               <button

@@ -12,6 +12,11 @@ import {
   ReviewAskLinkDto,
 } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
 import { createHmac, timingSafeEqual } from 'crypto';
+import {
+  generateTotpSecret,
+  otpauthUrl,
+  verifyTotp,
+} from '@gitroom/nestjs-libraries/services/mejora/totp';
 import dayjs from 'dayjs';
 
 @Injectable()
@@ -336,5 +341,27 @@ export class UsersService {
       this._logger.error(`Could not prepare the review ask of ${userId}`, err);
       return '';
     }
+  }
+
+  async beginTotp(userId: string, email: string) {
+    const secret = generateTotpSecret();
+    await this._usersRepository.setTotpSecret(userId, secret);
+    return { otpauth: otpauthUrl(secret, email), secret };
+  }
+
+  async enableTotp(userId: string, code: string) {
+    const row = await this._usersRepository.getTotp(userId);
+    if (!verifyTotp(row?.totpSecret, code)) {
+      return null;
+    }
+    return this._usersRepository.enableTotp(userId);
+  }
+
+  async disableTotp(userId: string, code: string) {
+    const row = await this._usersRepository.getTotp(userId);
+    if (!row?.totpEnabled || !verifyTotp(row.totpSecret, code)) {
+      return null;
+    }
+    return this._usersRepository.disableTotp(userId);
   }
 }

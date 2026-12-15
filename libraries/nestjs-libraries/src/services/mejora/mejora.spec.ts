@@ -4,7 +4,8 @@ import {
   engagementFromAnalytics,
   suggestBestTimes,
 } from './best.time.ts';
-import { inrMonthlyPrice, razorpayPlanId } from './inr.pricing.ts';
+import { inrMonthlyPrice, inrYearlyPrice, razorpayPlanId } from './inr.pricing.ts';
+import { totpCode, verifyTotp } from './totp.ts';
 import { renderTextPdf, toCsv } from './report.document.ts';
 import {
   createRazorpaySubscription,
@@ -84,8 +85,11 @@ describe('razorpay', () => {
       RAZORPAY_PLAN_PRO_MONTHLY: 'plan_pro',
     } as NodeJS.ProcessEnv;
     assert.equal(inrMonthlyPrice('PRO', env), 5100);
-    assert.equal(inrMonthlyPrice('STANDARD', env), 2499);
-    assert.equal(razorpayPlanId('PRO', env), 'plan_pro');
+    assert.equal(inrMonthlyPrice('STANDARD', env), 799);
+    assert.equal(inrYearlyPrice('STANDARD', env), 6420);
+    assert.equal(inrYearlyPrice('PRO', env), 28140);
+    assert.equal(razorpayPlanId('PRO', 'MONTHLY', env), 'plan_pro');
+    assert.equal(razorpayPlanId('PRO', 'YEARLY', env), undefined);
 
     let called = 0;
     const result = await createRazorpaySubscription({
@@ -123,6 +127,10 @@ describe('razorpay', () => {
     process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
     assert.equal(billingLimitsApply(false), false);
     assert.equal(billingLimitsApply(true), true);
+    const secret = 'JBSWY3DPEHPK3PXP';
+    const code = totpCode(secret, 1_700_000_000_000);
+    assert.equal(verifyTotp(secret, code, 1_700_000_000_000), true);
+    assert.equal(verifyTotp(secret, '000000', 1_700_000_000_000), false);
     for (const [key, value] of [
       ['RAZORPAY_KEY_ID', previous.KEY],
       ['RAZORPAY_KEY_SECRET', previous.SECRET],

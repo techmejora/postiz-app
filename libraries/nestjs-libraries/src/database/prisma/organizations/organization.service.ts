@@ -183,7 +183,25 @@ export class OrganizationService {
     return this._organizationRepository.getOrgByCustomerId(customerId);
   }
 
+  private async assertSeatAvailable(org: Organization) {
+    if (!billingLimitsApply(org.billingRequired)) {
+      return;
+    }
+    const tier =
+      // @ts-ignore
+      org?.subscription?.subscriptionTier || 'FREE';
+    const seats = pricing[tier]?.seats;
+    if (!seats) {
+      return;
+    }
+    const team = await this.getTeam(org.id);
+    if ((team?.users?.length || 0) >= seats) {
+      throw new HttpException(`This plan includes ${seats} users`, 400);
+    }
+  }
+
   async inviteTeamMember(org: Organization, user: User, body: AddTeamMemberDto) {
+    await this.assertSeatAvailable(org);
     const timeLimit = dayjs().add(2, 'day').format('YYYY-MM-DD HH:mm:ss');
     const id = makeId(5);
     // only the invite fields, the body can carry undeclared properties
@@ -226,6 +244,7 @@ export class OrganizationService {
         400
       );
     }
+    await this.assertSeatAvailable(org);
 
     const users = await this._organizationRepository.getUsersByEmail(
       body.email
