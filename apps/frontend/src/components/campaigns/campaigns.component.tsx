@@ -42,35 +42,42 @@ export const CampaignsComponent = () => {
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <div className="text-[20px] font-[600]">{t('campaigns', 'Campaigns')}</div>
+      <div className="ms-card p-[22px] flex flex-col gap-[14px]">
+      <div className="text-[22px] font-[700] tracking-[-0.03em]">{t('campaigns', 'Campaigns')}</div>
       <div className="text-[14px] text-textItemBlur">
         {t(
           'campaigns_description',
           'Group posts under a campaign. Tags are still available on each post.'
         )}
       </div>
-      <div className="flex flex-col gap-[8px] max-w-[480px]">
+      <div className="flex flex-col gap-[10px] max-w-[480px]">
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder={t('campaign_name', 'Campaign name')}
-          className="h-[40px] px-[12px] rounded-[8px] bg-newBgColorInner border border-newTableBorder"
+          className="h-[44px] px-[14px] rounded-[12px] bg-newBgColor border border-newTableBorder"
         />
         <input
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           placeholder={t('campaign_description', 'Description')}
-          className="h-[40px] px-[12px] rounded-[8px] bg-newBgColorInner border border-newTableBorder"
+          className="h-[44px] px-[14px] rounded-[12px] bg-newBgColor border border-newTableBorder"
         />
         <button
           type="button"
           onClick={create}
-          className="self-start h-[40px] px-[16px] rounded-[8px] bg-btnPrimary text-white text-[14px] font-[600]"
+          className="self-start h-[42px] px-[16px] rounded-[12px] bg-btnPrimary text-white text-[14px] font-[600]"
         >
           {t('create_campaign', 'Create campaign')}
         </button>
       </div>
-      <div className="flex flex-col gap-[8px]">
+      </div>
+      <div className="flex flex-col gap-[10px]">
+        {!data?.length && (
+          <div className="ms-card p-[22px] text-[14px] text-textItemBlur">
+            {t('campaigns_empty', 'No campaigns yet. Create one to group upcoming posts.')}
+          </div>
+        )}
         {(data || []).map(
           (campaign: {
             id: string;

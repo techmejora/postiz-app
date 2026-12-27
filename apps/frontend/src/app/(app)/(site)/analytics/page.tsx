@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 export default async function Index() {
   return (
-    <div className="flex flex-col gap-[12px] p-[20px]">
+    <div className="flex flex-col gap-[16px] p-[24px] mobile:p-[14px] flex-1">
       <BestTimePanel />
       <ReportTools />
       <PlatformAnalytics />

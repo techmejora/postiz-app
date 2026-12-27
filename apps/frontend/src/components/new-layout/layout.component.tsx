@@ -100,7 +100,8 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             <ContinueProvider />
             <div
               className={clsx(
-                'flex flex-col min-h-screen min-w-screen text-newTextColor p-[12px] mobile:p-[8px] mobile:pb-[80px]',
+                'flex flex-col h-screen overflow-hidden min-w-screen text-newTextColor p-[16px] mobile:p-[10px] mobile:pb-[80px]',
+                jakartaSans.variable,
                 jakartaSans.className
               )}
             >
@@ -110,7 +111,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
               ) : (
                 <>
                   <AnnouncementBanner />
-                  <div className="flex-1 flex gap-[8px] mobile:gap-0">
+                  <div className="flex-1 flex gap-[16px] min-h-0 mobile:gap-0">
                     <Support />
                     {menuOpen && (
                       <div
@@ -120,7 +121,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                     )}
                     <div
                       className={clsx(
-                        'flex flex-col bg-newBgColorInner w-[80px] rounded-[12px] mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:rounded-none mobile:overflow-y-auto mobile:overflow-x-hidden',
+                        'flex flex-col bg-newBgColorInner w-[248px] shrink-0 h-full overflow-y-auto rounded-[20px] border border-newBorder shadow-previewShadow mobile:fixed mobile:top-0 mobile:bottom-0 mobile:start-0 mobile:z-[491] mobile:rounded-none mobile:w-[280px] mobile:h-auto mobile:overflow-y-auto mobile:overflow-x-hidden',
                         !menuOpen && 'mobile:hidden'
                       )}
                       onClick={() => setMenuOpen(false)}
@@ -128,23 +129,34 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       <div
                         id="left-menu"
                         className={clsx(
-                          'fixed h-full w-[64px] start-[20px] flex flex-1 top-0 mobile:static mobile:h-auto mobile:min-h-full mobile:mx-auto',
-                          user?.admin && 'pt-[52px] max-h-[1000px]:w-[500px]'
+                          'flex flex-1 min-h-0',
+                          user?.admin && 'pt-[52px]'
                         )}
                       >
-                        <div className="flex flex-col h-full gap-[32px] mobile:gap-[16px] flex-1 min-w-0 pt-[12px] pb-[20px] mobile:pb-[12px]">
-                          <div className="flex justify-center">
+                        <div className="flex flex-col h-full gap-[20px] flex-1 min-w-0 px-[14px] pt-[18px] pb-[16px] mobile:min-h-full">
+                          <div className="flex items-center px-[4px]">
                             <Logo />
                           </div>
                           <TopMenu />
+                          <div className="mt-auto px-[8px] pt-[8px] text-[11px] leading-[1.4] text-textItemBlur">
+                            <a
+                              href="https://github.com/techmejora/postiz-app"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline"
+                            >
+                              Source code
+                            </a>
+                            <span> · AGPL-3.0</span>
+                          </div>
                         </div>
                       </div>
                     </div>
-                    <div className="flex-1 min-w-0 bg-newBgLineColor rounded-[12px] overflow-hidden flex flex-col gap-[1px] blurMe">
+                    <div className="flex-1 min-w-0 min-h-0 bg-newBgColorInner rounded-[20px] border border-newBorder shadow-previewShadow overflow-hidden flex flex-col blurMe">
                       {/* relative: the notifications popup spans this bar on phones */}
-                      <div className="relative flex bg-newBgColorInner h-[80px] mobile:h-[64px] px-[20px] mobile:px-[12px] gap-[12px] items-center">
+                      <div className="relative flex bg-newBgColorInner h-[72px] mobile:h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center border-b border-newBorder">
                         <button
-                          className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[8px] text-textItemBlur hover:text-newTextColor hover:bg-boxFocused"
+                          className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[10px] text-textItemBlur hover:text-newTextColor hover:bg-boxFocused"
                           onClick={() => setMenuOpen(true)}
                           aria-label="Open menu"
                         >
@@ -163,10 +175,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                             />
                           </svg>
                         </button>
-                        <div className="text-[24px] mobile:text-[20px] font-[600] flex flex-1 min-w-0">
+                        <div className="text-[22px] mobile:text-[18px] font-[700] tracking-[-0.03em] flex flex-1 min-w-0">
                           <Title />
                         </div>
-                        <div className="flex gap-[20px] mobile:gap-[14px] mobile:items-center text-textItemBlur">
+                        <div className="flex gap-[16px] mobile:gap-[12px] mobile:items-center text-textItemBlur">
                           <StreakComponent />
                           <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                           <OrganizationSelector />
@@ -185,7 +197,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           <NotificationComponent />
                         </div>
                       </div>
-                      <div className="flex flex-1 min-w-0 gap-[1px] mobile:flex-col">
+                      <div className="flex flex-1 min-w-0 min-h-0 overflow-y-auto mobile:flex-col bg-newBgColor">
                         {children}
                       </div>
                     </div>

@@ -13,7 +13,7 @@ export const GoogleProvider = () => {
   return (
     <div
       onClick={gotoLogin}
-      className={`cursor-pointer flex-1 bg-white h-[52px] rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
+      className={`cursor-pointer flex-1 bg-white border border-newBorder h-[52px] rounded-[12px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
     >
       <div>
         <svg
@@ -40,7 +40,7 @@ export const GoogleProvider = () => {
           />
         </svg>
       </div>
-      <div className="block xs:hidden">{t('google', 'Google')}</div>
+      <div>{t('google', 'Google')}</div>
     </div>
   );
 };

@@ -269,29 +269,12 @@ const PlanCard: FC<{
   return (
     <div
       className={clsx(
-        'relative flex flex-col gap-[20px] rounded-[12px] border p-[24px] mobile:p-[20px]',
+        'relative flex flex-col gap-[20px] rounded-[20px] border p-[24px] mobile:p-[20px]',
         current
           ? 'border-transparent bg-gradient-to-b from-seventh to-btnPrimary text-white shadow-lg shadow-purple-500/25'
           : 'border-newTableBorder bg-newBgColorInner shadow-previewShadow'
       )}
     >
-      {[
-        'top-[10px] start-[10px]',
-        'top-[10px] end-[10px]',
-        'bottom-[10px] start-[10px]',
-        'bottom-[10px] end-[10px]',
-      ].map((position) => (
-        <span
-          key={position}
-          className={clsx(
-            'absolute w-[8px] h-[8px] rounded-full border pointer-events-none',
-            position,
-            current
-              ? 'border-white/25 bg-white/10'
-              : 'border-newTableBorder bg-newBgColor'
-          )}
-        />
-      ))}
       <div className="flex items-center justify-between gap-[8px] min-h-[26px]">
         <div className="text-[18px] font-[600]">{label || capitalize(name)}</div>
         {current && (

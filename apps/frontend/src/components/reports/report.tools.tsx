@@ -60,8 +60,8 @@ export const ReportTools = () => {
   }, [email, cadence, fetch, mutate, toaster, t]);
 
   return (
-    <div className="bg-newBgColorInner border border-newTableBorder rounded-[12px] p-[20px] flex flex-col gap-[12px]">
-      <div className="text-[18px] font-[600]">
+    <div className="ms-card p-[22px] flex flex-col gap-[12px]">
+      <div className="text-[18px] font-[700] tracking-[-0.02em]">
         {t('reports', 'Reports')}
       </div>
       <div className="flex gap-[8px]">

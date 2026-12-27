@@ -146,14 +146,14 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
   return (
     <Wrapper>
       <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px] py-[40px]">
-        <div className="bg-[#1A1919] rounded-[16px] overflow-hidden flex flex-col">
+        <div className="bg-newBgColorInner border border-newBorder rounded-[20px] overflow-hidden flex flex-col shadow-previewShadow">
           <div className="relative h-[140px] bg-[#141313] overflow-hidden flex items-center justify-center gap-[14px]">
             <div className="absolute -top-[70px] left-[5%] w-[260px] h-[200px] bg-[#612BD3] rounded-full blur-[60px] opacity-80" />
             <div className="absolute -bottom-[90px] right-0 w-[240px] h-[200px] bg-[#FC69FF] rounded-full blur-[70px] opacity-60" />
             <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.22)_1px,transparent_1px)] bg-[length:7px_7px]" />
             <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#0B0A0A] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
               <img
-                src="/postiz.svg"
+                src="/mejora-social-logo.png"
                 alt="Mejora Social"
                 className="w-[40px] h-[44px]"
               />
@@ -192,7 +192,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               )}
             </h1>
 
-            <div className="border border-[#2A2929] rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
+            <div className="border border-newBorder rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
               <Row
                 icon={
                   <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />

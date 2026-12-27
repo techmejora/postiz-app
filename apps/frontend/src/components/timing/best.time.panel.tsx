@@ -23,8 +23,8 @@ export const BestTimePanel = () => {
   const { data } = useSWR('best-time', load, { revalidateOnFocus: false });
 
   return (
-    <div className="bg-newBgColorInner border border-newTableBorder rounded-[12px] p-[20px] flex flex-col gap-[12px]">
-      <div className="text-[18px] font-[600]">
+    <div className="ms-card p-[22px] flex flex-col gap-[12px]">
+      <div className="text-[18px] font-[700] tracking-[-0.02em]">
         {t('best_time_to_post', 'Best time to post')}
       </div>
       <div className="text-[14px] text-textItemBlur">{data?.note}</div>

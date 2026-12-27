@@ -23,16 +23,16 @@ export const InboxActivity = () => {
   const team = useSWR('inbox-team', teamLoad, { revalidateOnFocus: false });
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="text-[20px] font-[600]">{t('inbox', 'Inbox')}</div>
-      <div className="text-[14px] text-textItemBlur max-w-[760px]">
+    <div className="ms-card p-[22px] flex flex-col gap-[16px]">
+      <div className="text-[22px] font-[700] tracking-[-0.03em]">{t('inbox', 'Inbox')}</div>
+      <div className="text-[14px] text-textItemBlur max-w-[760px] leading-[1.55]">
         {t(
           'inbox_honest',
           'These are comment and message events already stored by automations. Sentiment and suggested replies are computed in this app. Facebook and Instagram replies are attempted only with permissions the channel already has, and a failed send is marked not delivered. X and other networks are not contacted.'
         )}
       </div>
       {!data?.items?.length && (
-        <div className="text-[14px]">
+        <div className="rounded-[14px] border border-newTableBorder bg-newBgColor px-[16px] py-[14px] text-[14px] text-textItemBlur">
           {t(
             'inbox_empty',
             'No stored events yet. Nothing is invented. A live pull still needs each network to approve its own API.'

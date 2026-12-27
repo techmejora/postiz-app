@@ -5,7 +5,7 @@ export const LogoTextComponent = () => {
     <img
       src="/mejora-social-logo.png"
       alt="Mejora Social"
-      className="h-[84px] w-auto object-contain object-left"
+      className="h-[64px] w-auto object-contain object-left"
     />
   );
 };

@@ -17,7 +17,7 @@ export const AnalyticsChart: FC<{
   className?: string;
 }> = ({ metric, className }) => {
   const t = useT();
-  const [mode] = useCookie('mode', 'dark');
+  const [mode] = useCookie('mode', 'light');
   const ref = useRef<HTMLCanvasElement>(null);
 
   const points = useMemo(
