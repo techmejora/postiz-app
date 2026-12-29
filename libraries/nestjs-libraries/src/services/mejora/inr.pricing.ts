@@ -27,11 +27,11 @@ const YEAR_PRICE_ENV: Record<InrCheckoutTier, string> = {
   PRO: 'RAZORPAY_PRICE_PRO_YEARLY',
 };
 
-// Rupees, at or below Turrboo's India prices (Dec 15, 2026).
+// Monthly rupee prices for the paid plans.
 export const INR_PRICE_DEFAULTS: Record<InrCheckoutTier, number> = {
-  STANDARD: 799,
-  TEAM: 1499,
-  PRO: 3499,
+  STANDARD: 499,
+  TEAM: 999,
+  PRO: 1999,
 };
 
 export const INR_YEAR_PRICE_DEFAULTS: Record<InrCheckoutTier, number> = {

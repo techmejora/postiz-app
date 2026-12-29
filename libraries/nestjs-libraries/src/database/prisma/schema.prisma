@@ -25,6 +25,10 @@ model Organization {
   // Set only for organizations created while Razorpay billing is configured.
   // Existing rows stay false and keep their current access.
   billingRequired     Boolean              @default(false)
+  // Complimentary workspaces keep full access without a paid subscription.
+  complimentary       Boolean              @default(false)
+  // After a failed charge, access continues until this time.
+  graceUntil          DateTime?
   shortlink           ShortLinkPreference  @default(ASK)
   autoPost            AutoPost[]
   Comments            Comments[]
@@ -59,6 +63,7 @@ model Organization {
   shortLinks          ShortLink[]
   inboxMetas          InboxMeta[]
   localCaptionUses    LocalCaptionUse[]
+  billingReceipts     BillingReceipt[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -2102,4 +2107,19 @@ model Announcement {
   description String
   color       AnnouncementColor @default(INFO)
   createdAt   DateTime          @default(now())
+}
+
+model BillingReceipt {
+  id             String       @id @default(uuid())
+  organizationId String
+  provider       String
+  externalId     String
+  amount         Int
+  currency       String
+  status         String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([provider, externalId])
+  @@index([organizationId])
 }

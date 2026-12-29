@@ -7,8 +7,47 @@ export function razorpayConfigured(env: NodeJS.ProcessEnv = process.env) {
   );
 }
 
-// Limits apply only to organizations created while Razorpay is configured.
-// Existing rows keep billingRequired false and their current access.
-export function billingLimitsApply(billingRequired?: boolean | null) {
-  return razorpayConfigured() && !!billingRequired;
+export type BillingFlags = {
+  billingRequired?: boolean | null;
+  complimentary?: boolean | null;
+  graceUntil?: Date | string | null;
+};
+
+export function graceIsActive(
+  graceUntil?: Date | string | null,
+  now: Date = new Date()
+) {
+  if (!graceUntil) {
+    return false;
+  }
+  const until = graceUntil instanceof Date ? graceUntil : new Date(graceUntil);
+  return Number.isFinite(until.getTime()) && until.getTime() > now.getTime();
+}
+
+// Limits apply to billed organizations. Complimentary workspaces, and a short
+// grace window after a failed charge, keep their current access.
+export function billingLimitsApply(
+  billingRequiredOrFlags?: boolean | null | BillingFlags,
+  env: NodeJS.ProcessEnv = process.env
+) {
+  if (!razorpayConfigured(env)) {
+    return false;
+  }
+  if (
+    billingRequiredOrFlags &&
+    typeof billingRequiredOrFlags === 'object'
+  ) {
+    if (billingRequiredOrFlags.complimentary) {
+      return false;
+    }
+    return !!billingRequiredOrFlags.billingRequired;
+  }
+  return !!billingRequiredOrFlags;
+}
+
+export function workspaceHasAccess(flags?: BillingFlags | null) {
+  if (!billingLimitsApply(flags || false)) {
+    return true;
+  }
+  return graceIsActive(flags?.graceUntil);
 }

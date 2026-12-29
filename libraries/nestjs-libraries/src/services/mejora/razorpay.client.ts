@@ -36,6 +36,7 @@ export async function createRazorpaySubscription(input: {
   organizationId: string;
   tier: string;
   period?: 'MONTHLY' | 'YEARLY';
+  currency?: 'INR' | 'USD';
   fetchImpl: typeof fetch;
 }) {
   const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString(
@@ -57,6 +58,7 @@ export async function createRazorpaySubscription(input: {
           organizationId: input.organizationId,
           tier: input.tier,
           period: input.period || 'MONTHLY',
+          currency: input.currency || 'INR',
         },
       }),
     }
@@ -69,4 +71,34 @@ export async function createRazorpaySubscription(input: {
     throw new Error(message);
   }
   return data as RazorpaySubscriptionResult;
+}
+
+export async function cancelRazorpaySubscription(input: {
+  keyId: string;
+  keySecret: string;
+  subscriptionId: string;
+  fetchImpl: typeof fetch;
+}) {
+  const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString(
+    'base64'
+  );
+  const response = await input.fetchImpl(
+    `https://api.razorpay.com/v1/subscriptions/${input.subscriptionId}/cancel`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      (data as { error?: { description?: string } })?.error?.description ||
+      'Razorpay subscription was not cancelled';
+    throw new Error(message);
+  }
+  return data as { id?: string; status?: string; current_end?: number };
 }

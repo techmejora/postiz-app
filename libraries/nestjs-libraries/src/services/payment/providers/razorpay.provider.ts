@@ -9,18 +9,19 @@ import {
 } from '@gitroom/nestjs-libraries/services/payment/payment.provider.interface';
 import { RAZORPAY_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
 import { razorpayConfigured } from '@gitroom/helpers/utils/billing.enabled';
+import { isInrCheckoutTier } from '@gitroom/nestjs-libraries/services/mejora/inr.pricing';
 import {
-  INR_CHECKOUT_TIERS,
-  INR_PLAN_LABELS,
-  inrMonthlyPrice,
-  inrYearlyPrice,
-  isInrCheckoutTier,
-  razorpayPlanId,
-} from '@gitroom/nestjs-libraries/services/mejora/inr.pricing';
+  GRACE_DAYS,
+  monthlyPlanId,
+  normalizeCurrency,
+  publicPlans,
+} from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
 import {
+  cancelRazorpaySubscription,
   createRazorpaySubscription,
   razorpaySignatureMatches,
 } from '@gitroom/nestjs-libraries/services/mejora/razorpay.client';
+import { PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 
 // Monthly Razorpay subscriptions. No request leaves this process unless
 // RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and a plan id are all set.
@@ -29,7 +30,10 @@ export class RazorpayProvider extends PaymentProviderAbstract {
   platform: PaymentPlatform = 'web';
   private readonly _logger = new Logger(RazorpayProvider.name);
 
-  constructor(private _subscriptionService: SubscriptionService) {
+  constructor(
+    private _subscriptionService: SubscriptionService,
+    private _prisma: PrismaService
+  ) {
     super();
   }
 
@@ -56,25 +60,27 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     try {
       const type = event?.event as string;
       const subscription = event?.payload?.subscription?.entity;
-      if (!subscription) {
-        return { ok: true };
-      }
-
-      const organizationId = subscription?.notes?.organizationId as
-        | string
-        | undefined;
+      const payment = event?.payload?.payment?.entity;
+      const organizationId = await this.organizationIdFor(subscription, payment);
       const tier = isInrCheckoutTier(subscription?.notes?.tier)
         ? subscription.notes.tier
+        : isInrCheckoutTier(payment?.notes?.tier)
+        ? payment.notes.tier
         : 'STANDARD';
+
       const active = [
         'subscription.activated',
         'subscription.charged',
         'subscription.resumed',
       ].includes(type);
+      const failed = [
+        'payment.failed',
+        'subscription.pending',
+      ].includes(type);
+      const halted = type === 'subscription.halted';
       const ended = [
         'subscription.cancelled',
         'subscription.completed',
-        'subscription.halted',
       ].includes(type);
 
       if (active && organizationId) {
@@ -85,13 +91,44 @@ export class RazorpayProvider extends PaymentProviderAbstract {
           subscription.id,
           pricing[tier].channel || 0,
           tier,
-          subscription?.notes?.period === 'YEARLY' ? 'YEARLY' : 'MONTHLY',
+          'MONTHLY',
           null
         );
+        await this._prisma.organization.update({
+          where: { id: organizationId },
+          data: { graceUntil: null },
+          select: { id: true },
+        });
         if (subscription.customer_id) {
           await this._subscriptionService.updateCustomerId(
             organizationId,
             subscription.customer_id
+          );
+        }
+      }
+
+      if (failed && organizationId) {
+        const graceUntil = new Date(
+          Date.now() + GRACE_DAYS * 24 * 60 * 60 * 1000
+        );
+        await this._prisma.organization.update({
+          where: { id: organizationId },
+          data: { graceUntil },
+          select: { id: true },
+        });
+      }
+
+      if (halted && organizationId) {
+        const org = await this._prisma.organization.findUnique({
+          where: { id: organizationId },
+          select: { graceUntil: true },
+        });
+        const graceOpen =
+          !!org?.graceUntil && org.graceUntil.getTime() > Date.now();
+        if (!graceOpen) {
+          await this._subscriptionService.deleteSubscriptionByOrgId(
+            organizationId,
+            RAZORPAY_PROVIDER
           );
         }
       }
@@ -101,6 +138,15 @@ export class RazorpayProvider extends PaymentProviderAbstract {
           organizationId,
           RAZORPAY_PROVIDER
         );
+        await this._prisma.organization.update({
+          where: { id: organizationId },
+          data: { graceUntil: null },
+          select: { id: true },
+        });
+      }
+
+      if (organizationId && (payment?.id || subscription?.id)) {
+        await this.recordReceipt(organizationId, type, payment, subscription);
       }
 
       return { ok: true };
@@ -110,18 +156,59 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     }
   }
 
+  private async organizationIdFor(subscription: any, payment: any) {
+    const fromNotes =
+      subscription?.notes?.organizationId || payment?.notes?.organizationId;
+    if (fromNotes) {
+      return fromNotes as string;
+    }
+    const identifier = subscription?.id || payment?.subscription_id;
+    if (!identifier) {
+      return undefined;
+    }
+    const row = await this._prisma.subscription.findFirst({
+      where: { identifier, deletedAt: null },
+      select: { organizationId: true },
+    });
+    return row?.organizationId;
+  }
+
+  private async recordReceipt(
+    organizationId: string,
+    type: string,
+    payment: any,
+    subscription: any
+  ) {
+    const externalId = payment?.id || `${type}:${subscription?.id || 'unknown'}`;
+    const amount = Number(payment?.amount || 0);
+    const currency = payment?.currency || subscription?.notes?.currency || 'INR';
+    try {
+      await this._prisma.billingReceipt.upsert({
+        where: {
+          provider_externalId: {
+            provider: RAZORPAY_PROVIDER,
+            externalId,
+          },
+        },
+        create: {
+          organizationId,
+          provider: RAZORPAY_PROVIDER,
+          externalId,
+          amount: Number.isFinite(amount) ? amount : 0,
+          currency,
+          status: type,
+        },
+        update: {
+          status: type,
+        },
+      });
+    } catch (err) {
+      this._logger.error('Razorpay receipt could not be saved', err as Error);
+    }
+  }
+
   override async getPackages() {
-    return INR_CHECKOUT_TIERS.map((tier) => ({
-      name: tier,
-      label: INR_PLAN_LABELS[tier],
-      currency: 'INR',
-      month_price: inrMonthlyPrice(tier),
-      year_price: inrYearlyPrice(tier),
-      yearlyAvailable: !!razorpayPlanId(tier, 'YEARLY'),
-      channels: pricing[tier].channel,
-      seats: pricing[tier].seats,
-      plan_id: razorpayPlanId(tier, 'MONTHLY') || null,
-    }));
+    return publicPlans('INR');
   }
 
   override async subscribe(
@@ -134,19 +221,14 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     if (!razorpayConfigured()) {
       throw new HttpException('Billing is not configured', 400);
     }
-    if (body.period !== 'MONTHLY' && body.period !== 'YEARLY') {
-      throw new HttpException('Unknown billing period', 400);
-    }
     if (!isInrCheckoutTier(body.billing)) {
       throw new HttpException('Unknown plan', 400);
     }
-    const planId = razorpayPlanId(body.billing, body.period);
-    if (body.period === 'YEARLY' && !planId) {
-      throw new HttpException('Yearly billing is not configured', 400);
-    }
+    const currency = normalizeCurrency(body.currency);
+    const planId = monthlyPlanId(body.billing, currency);
     if (!planId) {
       throw new HttpException(
-        `Set ${body.billing} Razorpay plan id before checkout`,
+        `Set the ${currency} Razorpay plan id for ${body.billing} before checkout`,
         400
       );
     }
@@ -157,7 +239,8 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       planId,
       organizationId,
       tier: body.billing,
-      period: body.period,
+      period: 'MONTHLY',
+      currency,
       fetchImpl: fetch,
     });
 
@@ -166,6 +249,33 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       id: created.id,
       url: created.short_url,
     };
+  }
+
+  override async setToCancel(organizationId: string, cancel: boolean) {
+    const subscription = await this._subscriptionService.getSubscriptionByOrganizationId(
+      organizationId
+    );
+    if (!subscription?.identifier) {
+      throw new HttpException('No subscription found', 400);
+    }
+    if (!cancel) {
+      return { cancel_at: subscription.cancelAt, unchanged: true };
+    }
+    const result = await cancelRazorpaySubscription({
+      keyId: process.env.RAZORPAY_KEY_ID!,
+      keySecret: process.env.RAZORPAY_KEY_SECRET!,
+      subscriptionId: subscription.identifier,
+      fetchImpl: fetch,
+    });
+    const cancelAt = result.current_end
+      ? new Date(result.current_end * 1000)
+      : new Date();
+    await this._prisma.subscription.update({
+      where: { organizationId },
+      data: { cancelAt },
+      select: { id: true },
+    });
+    return { cancel_at: cancelAt, unchanged: false };
   }
 
   override async checkSubscription(
@@ -178,7 +288,31 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     );
   }
 
+  override async getInvoices(organizationId: string) {
+    const rows = await this._prisma.billingReceipt.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        amount: true,
+        currency: true,
+        status: true,
+        createdAt: true,
+        externalId: true,
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      amount: row.amount,
+      currency: row.currency,
+      status: row.status,
+      created: row.createdAt,
+      receipt: row.externalId,
+    }));
+  }
+
   override async portalLink() {
-    return { url: 'https://dashboard.razorpay.com' };
+    return { url: `${process.env.FRONTEND_URL || ''}/billing` };
   }
 }
