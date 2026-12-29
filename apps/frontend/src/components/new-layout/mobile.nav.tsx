@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
 
 const items = [
-  { href: '/dashboard', label: 'Home' },
+  { href: '/dashboard', label: 'Dashboard' },
   { href: '/launches', label: 'Calendar' },
   { href: '/analytics', label: 'Analytics' },
   { href: '/inbox', label: 'Inbox' },

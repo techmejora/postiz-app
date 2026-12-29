@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
+import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { useAddProvider } from '@gitroom/frontend/components/launches/add.provider.component';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import { useSWRConfig } from 'swr';
@@ -39,10 +39,14 @@ export const HeaderNewPost = () => {
           allIntegrations={integrations}
           reopenModal={() => undefined}
           mutate={() => {
-            mutate((key) => typeof key === 'string' && key.startsWith('/posts'));
+            mutate(
+              (key) =>
+                typeof key === 'string' &&
+                (key.startsWith('/posts') || key.startsWith('/dashboard/'))
+            );
           }}
           integrations={integrations}
-          date={newDayjs(date)}
+          date={fromUtc(date)}
         />
       ),
       size: '80%',

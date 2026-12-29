@@ -204,7 +204,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           <NotificationComponent />
                         </div>
                       </div>
-                      <div className="flex flex-1 min-w-0 min-h-0 overflow-y-auto mobile:flex-col bg-newBgColor">
+                      <div className="flex flex-1 min-w-0 min-h-0 overflow-y-auto mobile:flex-col mobile:pb-[24px] bg-newBgColor">
                         {children}
                       </div>
                     </div>

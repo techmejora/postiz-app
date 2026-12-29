@@ -522,8 +522,15 @@ div div .set-font-family {
   margin: 0;
 }
 
-.hideCopilot .copilotKitPopup {
+.hideCopilot .copilotKitPopup,
+.hideCopilot .copilotKitButton {
   display: none !important;
+}
+
+@media (max-width: 1025px) {
+  body:not(.hideCopilot) .copilotKitPopup {
+    bottom: 88px !important;
+  }
 }
 
 .hideChatbase #chatbase-bubble-button,
