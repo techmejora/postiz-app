@@ -15,6 +15,7 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { verifyTotp } from '@gitroom/nestjs-libraries/services/mejora/totp';
 
 @Injectable()
 export class AuthService {
@@ -97,6 +98,19 @@ export class AuthService {
         throw new Error('Invalid user name or password');
       }
 
+      if (user.totpEnabled) {
+        const code = (body as LoginUserDto).totpCode;
+        if (!code) {
+          throw new Error('Two-factor code required');
+        }
+        await this.assertTotpAllowed(user.id);
+        if (!verifyTotp(user.totpSecret, code)) {
+          await this.noteTotpFailure(user.id);
+          throw new Error('Invalid two-factor code');
+        }
+        await this.clearTotpFailures(user.id);
+      }
+
       // Existing user logging in with a valid team invite: join the inviting
       // org. Done BEFORE the activation gate on purpose, so a not-yet-activated
       // user still gets the membership recorded -- the same model as a brand-new
@@ -139,6 +153,49 @@ export class AuthService {
           )
         : false;
     return { addedOrg, jwt: await this.jwt(user) };
+  }
+
+  async finishOauthTotp(pending: string, code: string) {
+    const payload = AuthChecker.verifyJWT(pending) as
+      | { id?: string; type?: string }
+      | null;
+    if (!payload?.id || payload.type !== 'totp') {
+      throw new Error('Invalid two-factor session');
+    }
+    const user = await this._userService.getUserById(payload.id);
+    if (!user?.totpEnabled) {
+      throw new Error('Invalid two-factor code');
+    }
+    await this.assertTotpAllowed(user.id);
+    if (!verifyTotp(user.totpSecret, code)) {
+      await this.noteTotpFailure(user.id);
+      throw new Error('Invalid two-factor code');
+    }
+    await this.clearTotpFailures(user.id);
+    return this.jwt(user);
+  }
+
+  private totpFailKey(userId: string) {
+    return `totp:fail:${userId}`;
+  }
+
+  private async assertTotpAllowed(userId: string) {
+    const count = Number((await ioRedis.get(this.totpFailKey(userId))) || 0);
+    if (count >= 5) {
+      throw new Error('Too many two-factor attempts');
+    }
+  }
+
+  private async noteTotpFailure(userId: string) {
+    const key = this.totpFailKey(userId);
+    const count = await ioRedis.incr(key);
+    if (count === 1) {
+      await ioRedis.expire(key, 600);
+    }
+  }
+
+  private async clearTotpFailures(userId: string) {
+    await ioRedis.del(this.totpFailKey(userId));
   }
 
   public getOrgFromCookie(cookie?: string) {
@@ -407,7 +464,8 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
+    totpCode?: string
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -430,6 +488,23 @@ export class AuthService {
       provider as Provider
     );
     if (checkExists) {
+      if (checkExists.totpEnabled) {
+        if (!totpCode) {
+          return {
+            totpRequired: true,
+            pending: AuthChecker.signJWT(
+              { id: checkExists.id, type: 'totp' },
+              { expiresIn: '10m' }
+            ),
+          };
+        }
+        await this.assertTotpAllowed(checkExists.id);
+        if (!verifyTotp(checkExists.totpSecret, totpCode)) {
+          await this.noteTotpFailure(checkExists.id);
+          throw new Error('Invalid two-factor code');
+        }
+        await this.clearTotpFailures(checkExists.id);
+      }
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth
       // accounts are always activated, so there is no activation gate to clear).
@@ -451,6 +526,9 @@ export class AuthService {
   private async jwt(user: User) {
     if (user.password) {
       delete user.password;
+    }
+    if (user.totpSecret) {
+      delete user.totpSecret;
     }
 
     // a user read back from a token (activation) still has its times, the

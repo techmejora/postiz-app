@@ -61,6 +61,7 @@ import { postContentPlainText } from '@gitroom/helpers/utils/sanitize.post.conte
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { countLength } from '@gitroom/helpers/utils/count.length';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { CampaignRepository } from '@gitroom/nestjs-libraries/database/prisma/campaigns/campaign.repository';
 
 type PostWithConditionals = Post & {
   integration?: Integration;
@@ -79,11 +80,56 @@ export class PostsService {
     private _openaiService: OpenaiService,
     private _temporalService: TemporalService,
     private _refreshIntegrationService: RefreshIntegrationService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _campaignRepository: CampaignRepository
   ) {}
 
   searchForMissingThreeHoursPosts() {
     return this._postRepository.searchForMissingThreeHoursPosts();
+  }
+
+  async reviewByToken(token: string) {
+    const post = await this._postRepository.reviewByToken(token);
+    if (!post) {
+      return null;
+    }
+    return {
+      id: post.id,
+      content: post.content,
+      publishDate: post.publishDate,
+      state: post.state,
+      approvalStatus: post.approvalStatus,
+      approvalNote: post.approvalNote,
+      image: post.image,
+      integration: post.integration,
+    };
+  }
+
+  async decideApproval(
+    token: string,
+    decision: 'approve' | 'reject',
+    note?: string
+  ) {
+    const result = await this._postRepository.decideApproval(
+      token,
+      decision,
+      note
+    );
+    if (!result) {
+      return null;
+    }
+    if (!result.already && result.post.approvalStatus === 'APPROVED') {
+      await this.startWorkflow(
+        result.post.integration.providerIdentifier.split('-')[0].toLowerCase(),
+        result.post.id,
+        result.post.organizationId,
+        'QUEUE'
+      );
+    }
+    return {
+      approvalStatus: result.post.approvalStatus,
+      already: result.already,
+    };
   }
 
   getPostState(id: string) {
@@ -1074,7 +1120,7 @@ export class PostsService {
     try {
       await this._temporalService.client
         .getRawClient()
-        ?.workflow.start('postWorkflowV112', {
+        ?.workflow.start('postWorkflowV113', {
           workflowId: `post_${postId}`,
           taskQueue: 'main',
           workflowIdConflictPolicy: 'TERMINATE_EXISTING',
@@ -1230,6 +1276,16 @@ export class PostsService {
     const postList = [];
     const batchId = uuidv4();
 
+    if (body.campaignId) {
+      const campaign = await this._campaignRepository.findActive(
+        orgId,
+        body.campaignId
+      );
+      if (!campaign) {
+        throw new BadRequestException('Campaign not found');
+      }
+    }
+
     // an automation of another organization or platform is never attached,
     // and one that was deleted since the editor loaded the post is removed
     for (const post of body.posts) {
@@ -1311,13 +1367,32 @@ export class PostsService {
         posts.filter((p) => existingIds.includes(p.id))
       );
 
+      let workflowState = posts[0].state;
+      if (body.requireApproval && body.type !== 'update') {
+        const held = await this._postRepository.holdForApproval(
+          orgId,
+          posts[0].id
+        );
+        workflowState = 'DRAFT';
+        if (held?.approvalToken) {
+          (posts[0] as { approvalToken?: string }).approvalToken =
+            held.approvalToken;
+        }
+      }
+      if (body.campaignId) {
+        await this._postRepository.assignCampaign(
+          orgId,
+          posts[0].id,
+          body.campaignId
+        );
+      }
       if (body.type !== 'update') {
         this.startWorkflow(
           post.settings.__type.split('-')[0].toLowerCase(),
           posts[0].id,
           orgId,
-          posts[0].state
-        ).catch((err) => {});
+          workflowState
+        ).catch(() => {});
       }
 
       Sentry.metrics.count('post_created', 1);

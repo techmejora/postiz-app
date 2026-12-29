@@ -283,7 +283,7 @@ const ExtensionNotFound: FC = () => {
       <p className="text-[14px] text-textColor/80">
         {t(
           'extension_not_available',
-          'The Postiz browser extension is not installed or disabled. You need to install and enable it before connecting this channel.'
+          'The Mejora Social browser extension is not installed or disabled. You need to install and enable it before connecting this channel.'
         )}
       </p>
       <div className="flex gap-[10px]">
@@ -353,7 +353,7 @@ export const useExtensionConnect = () => {
         toaster.show(
           t(
             'extension_not_installed',
-            'Postiz browser extension is not installed or not reachable.'
+            'Mejora Social browser extension is not installed or not reachable.'
           ),
           'warning'
         );
@@ -452,7 +452,7 @@ const ChromeExtensionWarning: FC<{
           We will store your cookies securely to facilitate the connection.
         </li>
         <li>
-          Postiz does not take responsibility for any issues arising or account
+          Mejora Social does not take responsibility for any issues arising or account
           termination due to the use of this method.
         </li>
       </ul>
@@ -748,7 +748,7 @@ export const AddProviderComponent: FC<{
                   isMobile
                     ? 'flex-row h-[72px] p-[16px]'
                     : 'flex-col p-[10px] h-[100px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
-                  'w-full text-[14px] rounded-[8px] bg-newTableHeader text-textColor relative items-center flex gap-[10px] cursor-pointer'
+                  'w-full text-[14px] rounded-[14px] border border-newTableBorder bg-newBgColor text-textColor relative items-center flex gap-[10px] cursor-pointer hover:border-btnPrimary hover:bg-boxFocused'
                 )}
               >
                 <div>

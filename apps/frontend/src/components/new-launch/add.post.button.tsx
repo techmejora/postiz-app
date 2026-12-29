@@ -37,10 +37,12 @@ export const AddPostButton: FC<{
         </div>
         <div className="!text-white mobile:hidden">
           {t(
-            ...(props.postComment === PostComment.ALL
-              ? ['add_comment_or_post', 'Add comment or post']
-              : props.postComment === PostComment.POST
+            ...(props.postComment === PostComment.POST
               ? ['add_post', 'Add post']
+              : num === 0
+              ? ['add_first_comment', 'Add first comment']
+              : props.postComment === PostComment.ALL
+              ? ['add_comment_or_post', 'Add comment or post']
               : ['add_comment', 'Add comment'])
           )}
         </div>

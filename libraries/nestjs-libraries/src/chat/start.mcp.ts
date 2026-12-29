@@ -16,6 +16,7 @@ import { ANALYTICS_WIDGET_URI, analyticsWidgetHtml } from '@gitroom/nestjs-libra
 import { POSTS_WIDGET_URI, postsWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { McpRelayService } from '@gitroom/nestjs-libraries/chat/mcp.relay.service';
+import { workspaceApiAllowed } from '@gitroom/helpers/utils/billing.enabled';
 const fixAcceptHeader = (req: Request) => {
   const value = 'application/json, text/event-stream';
   req.headers.accept = value;
@@ -67,12 +68,22 @@ export const startMcp = async (app: INestApplication) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
-      return authorization.organization;
+      await organizationService.expireGrace(authorization.organization.id);
+      const refreshed = await organizationService.getOrgByIdWithSubscription(
+        authorization.organization.id
+      );
+      const org = refreshed || authorization.organization;
+      return workspaceApiAllowed(org) ? org : null;
     }
-    return organizationService.getOrgByApiKey(token);
+    const org = await organizationService.getOrgByApiKey(token);
+    if (!org) return null;
+    await organizationService.expireGrace(org.id);
+    const refreshed = await organizationService.getOrgByIdWithSubscription(org.id);
+    const current = refreshed || org;
+    return workspaceApiAllowed(current) ? current : null;
   };
 
-  // psh_ tokens: a self-hosted Postiz this server relays to (McpRelayService)
+  // psh_ tokens: a self-hosted Mejora Social this server relays to (McpRelayService)
   const resolveSelfHosted = (token: string) =>
     oauthService.getSelfHostedByAccessToken(token);
 
@@ -214,7 +225,7 @@ export const startMcp = async (app: INestApplication) => {
   const openAiResources = withOpenAiMeta(appResources);
 
   const serverConfig = {
-    name: 'Postiz MCP',
+    name: 'Mejora Social MCP',
     version: '1.0.0',
     tools,
     agents: { postiz: agent },
@@ -228,7 +239,7 @@ export const startMcp = async (app: INestApplication) => {
   // exposed as an annotation-less catch-all ask_postiz tool, which the
   // ChatGPT and Claude directory reviews reject
   const oauthServer = new MCPServer({
-    name: 'Postiz MCP',
+    name: 'Mejora Social MCP',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
     tools,
@@ -241,7 +252,7 @@ export const startMcp = async (app: INestApplication) => {
   const { [CLIPPING_WIDGET_URI]: hiddenWidget, ...claudeAppResources } = appResources;
 
   const claudeOauthServer = new MCPServer({
-    name: 'Postiz MCP',
+    name: 'Mejora Social MCP',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
     tools: claudeTools,
@@ -255,13 +266,13 @@ export const startMcp = async (app: INestApplication) => {
   if (selfHostedRelayEnabled()) {
     const selfHostedTools = mcpRelayService.tools(agentTools);
     selfHostedServer = new MCPServer({
-      name: 'Postiz MCP',
+      name: 'Mejora Social MCP',
       version: '1.0.0',
       protocolVersion: '2026-07-28',
       tools: selfHostedTools,
     });
     claudeSelfHostedServer = new MCPServer({
-      name: 'Postiz MCP',
+      name: 'Mejora Social MCP',
       version: '1.0.0',
       protocolVersion: '2026-07-28',
       tools: withoutClaudeHidden(selfHostedTools),
@@ -546,7 +557,7 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await resolveAuth(req.params.id);
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');
@@ -590,7 +601,7 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await resolveAuth(req.params.id);
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');

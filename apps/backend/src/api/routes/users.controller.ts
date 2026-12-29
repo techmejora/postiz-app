@@ -11,6 +11,10 @@ import {
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
+import {
+  billingLimitsApply,
+  workspaceApiAllowed,
+} from '@gitroom/helpers/utils/billing.enabled';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
@@ -95,39 +99,63 @@ export class UsersController {
       throw new HttpForbiddenException();
     }
 
+    await this._orgService.expireGrace(organization.id);
+    const refreshed = await this._orgService.getOrgByIdWithSubscription(
+      organization.id
+    );
+    if (refreshed) {
+      organization = Object.assign(organization, refreshed);
+    }
+
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
+    const { password, totpSecret, ...safeUser } = user;
     return {
-      ...user,
+      ...safeUser,
+      totpEnabled: !!user.totpEnabled,
       orgId: organization.id,
       orgName: organization.name,
-      totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
+      totalChannels: !billingLimitsApply(organization)
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
-        organization?.subscription?.subscriptionTier ||
-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+        (!organization?.subscription?.deletedAt &&
+          // @ts-ignore
+          organization?.subscription?.subscriptionTier) ||
+        (!billingLimitsApply(organization) ||
+        // @ts-ignore
+        (organization?.subscription &&
+          // @ts-ignore
+          !organization.subscription.deletedAt &&
+          organization.graceUntil &&
+          new Date(organization.graceUntil).getTime() > Date.now())
+          ? 'ULTIMATE'
+          : 'FREE'),
+      complimentary: !!organization.complimentary,
+      graceUntil: organization.graceUntil,
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !process.env.STRIPE_PUBLISHABLE_KEY
+      isTrailing: !billingLimitsApply(organization)
         ? false
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,
       streakSince: organization?.streakSince || null,
-      publicApi: (await this._orgService.canSeeApiKey(
-        organization.id,
-        !!user.isSuperAdmin,
-        // @ts-ignore
-        organization?.users[0]?.role
-      ))
-        ? organization?.apiKey
-        : '',
+      publicApi:
+        workspaceApiAllowed(organization) &&
+        (await this._orgService.canSeeApiKey(
+          organization.id,
+          !!user.isSuperAdmin,
+          // @ts-ignore
+          organization?.users[0]?.role
+        ))
+          ? organization?.apiKey
+          : '',
     };
   }
 
@@ -469,5 +497,41 @@ export class UsersController {
     res.status(200).json({
       track: uniqueId,
     });
+  }
+
+  @Post('/2fa/setup')
+  async setupTotp(@GetUserFromRequest() user: User) {
+    const setup = await this._userService.beginTotp(user.id, user.email);
+    if (!setup) {
+      throw new HttpException(
+        'Disable two-factor authentication with a current code before setting it up again',
+        400
+      );
+    }
+    return setup;
+  }
+
+  @Post('/2fa/enable')
+  async enableTotp(
+    @GetUserFromRequest() user: User,
+    @Body() body: { code: string }
+  ) {
+    const enabled = await this._userService.enableTotp(user.id, body.code);
+    if (!enabled) {
+      throw new HttpException('Invalid two-factor code', 400);
+    }
+    return { totpEnabled: true };
+  }
+
+  @Post('/2fa/disable')
+  async disableTotp(
+    @GetUserFromRequest() user: User,
+    @Body() body: { code: string }
+  ) {
+    const disabled = await this._userService.disableTotp(user.id, body.code);
+    if (!disabled) {
+      throw new HttpException('Invalid two-factor code', 400);
+    }
+    return { totpEnabled: false };
   }
 }

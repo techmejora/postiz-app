@@ -471,7 +471,7 @@ export const ContinueIntegration: FC<{
 
         {/* Content */}
         <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
-          <div className="bg-[#1A1919] rounded-[16px] p-[32px] flex flex-col gap-[24px]">
+          <div className="bg-newBgColorInner border border-newBorder rounded-[20px] p-[32px] flex flex-col gap-[24px] shadow-previewShadow">
             <div className="flex flex-col gap-[8px] text-center">
               <h1 className="text-[24px] font-semibold">
                 {multiple

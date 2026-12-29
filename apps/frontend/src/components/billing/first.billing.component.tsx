@@ -13,7 +13,6 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { loadStripe, Stripe } from '@stripe/stripe-js';
 import { OrganizationSelector } from '@gitroom/frontend/components/layout/organization.selector';
-import { LanguageComponent } from '@gitroom/frontend/components/layout/language.component';
 import { AttachToFeedbackIcon } from '@gitroom/frontend/components/new-layout/sentry.feedback.component';
 import NotificationComponent from '@gitroom/frontend/components/notifications/notification.component';
 import dynamic from 'next/dynamic';
@@ -119,12 +118,12 @@ export const FirstBillingComponent = () => {
 
   const showYouTube = () => {
     modals.openModal({
-      title: 'Grow Fast With Postiz (Play the video)',
+      title: 'Grow Fast With Mejora Social (Play the video)',
       children: (
         <iframe
           className="h-full aspect-video min-w-[800px]"
           src="https://www.youtube.com/embed/BdsCVvEYgHU?si=vvhaZJ8I5oXXvVJS?autoplay=1"
-          title="Postiz Tutorial"
+          title="Mejora Social Tutorial"
           allow="autoplay"
           allowFullScreen
         />
@@ -166,14 +165,14 @@ export const FirstBillingComponent = () => {
           {t('billing_who_use', 'who use')}{' '}
           {t(
             'billing_postiz_grow_social',
-            'Postiz To Grow Their Social Presence'
+            'Mejora Social To Grow Their Social Presence'
           )}
         </div>
 
         <div className="flex" onClick={showYouTube}>
           <div className="tablet:mb-[32px] cursor-pointer mt-[32px] flex gap-[10px] items-center underline hover:font-[700]">
             <PlatformIcon identifier="youtube" size={20} />
-            <div>See the power of Postiz (click here)</div>
+            <div>See the power of Mejora Social (click here)</div>
           </div>
         </div>
 
@@ -223,8 +222,6 @@ export const FirstBillingComponent = () => {
             <div className="hover:text-newTextColor">
               <ModeComponent />
             </div>
-            <div className="w-[1px] h-[20px] bg-blockSeparator" />
-            <LanguageComponent />
             <div className="w-[1px] h-[20px] bg-blockSeparator" />
             <AttachToFeedbackIcon />
             <DeveloperIconComponent />
@@ -385,7 +382,13 @@ export const useBillingFeatures = (tier: string) => {
           : currentPricing.posts_per_month,
     });
 
-    if (currentPricing.team_members) {
+    if (currentPricing.seats) {
+      list.push({
+        key: 'billing_users',
+        defaultValue: currentPricing.seats === 1 ? 'user' : 'users',
+        prefix: currentPricing.seats,
+      });
+    } else if (currentPricing.team_members) {
       list.push({
         key: 'billing_unlimited_team_members',
         defaultValue: 'Unlimited team members',

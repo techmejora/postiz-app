@@ -5,6 +5,10 @@ import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import {
+  billingLimitsApply,
+  razorpayConfigured,
+} from '@gitroom/helpers/utils/billing.enabled';
 
 @Injectable()
 export class OrganizationRepository {
@@ -12,7 +16,8 @@ export class OrganizationRepository {
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
     private _user: PrismaRepository<'user'>,
-    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
+    private _subscription: PrismaRepository<'subscription'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -66,6 +71,7 @@ export class OrganizationRepository {
             subscriptionTier: true,
             totalChannels: true,
             isLifetime: true,
+            deletedAt: true,
           },
         },
       },
@@ -285,6 +291,66 @@ export class OrganizationRepository {
     });
   }
 
+  getSchedulingFlags(id: string) {
+    return this._organization.model.organization.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        postsPaused: true,
+        billingRequired: true,
+        complimentary: true,
+        graceUntil: true,
+      },
+    });
+  }
+
+  async expireGrace(id: string) {
+    const org = await this._organization.model.organization.findUnique({
+      where: { id },
+      select: { complimentary: true, graceUntil: true },
+    });
+    if (
+      !org ||
+      org.complimentary ||
+      !org.graceUntil ||
+      org.graceUntil.getTime() > Date.now()
+    ) {
+      return;
+    }
+    await this._subscription.model.subscription.updateMany({
+      where: { organizationId: id, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    await this._organization.model.organization.update({
+      where: { id },
+      data: { graceUntil: null },
+      select: { id: true },
+    });
+  }
+
+  setComplimentary(id: string, complimentary: boolean) {
+    return this._organization.model.organization.update({
+      where: { id },
+      data: { complimentary },
+      select: { id: true, complimentary: true },
+    });
+  }
+
+  findOrgIdsByEmail(email: string) {
+    return this._userOrg.model.userOrganization.findMany({
+      where: { user: { email: { equals: email, mode: 'insensitive' } } },
+      select: { organizationId: true },
+    });
+  }
+
+  setPostsPaused(id: string, postsPaused: boolean) {
+    return this._organization.model.organization.update({
+      where: { id },
+      data: { postsPaused },
+      select: { id: true, postsPaused: true },
+    });
+  }
+
   async getOrgById(id: string) {
     return this._organization.model.organization.findUnique({
       where: {
@@ -305,6 +371,7 @@ export class OrganizationRepository {
             totalChannels: true,
             isLifetime: true,
             createdAt: true,
+            deletedAt: true,
           },
         },
       },
@@ -446,11 +513,13 @@ export class OrganizationRepository {
         },
         select: {
           subscription: true,
+          billingRequired: true,
+          complimentary: true,
         },
       });
 
     if (
-      process.env.STRIPE_PUBLISHABLE_KEY &&
+      billingLimitsApply(checkForSubscription || false) &&
       checkForSubscription?.subscription?.subscriptionTier ===
         SubscriptionTier.STANDARD
     ) {
@@ -489,8 +558,10 @@ export class OrganizationRepository {
       data: {
         name: body.company,
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
-        allowTrial: true,
-        isTrailing: true,
+        billingRequired: razorpayConfigured(),
+        complimentary: false,
+        allowTrial: false,
+        isTrailing: false,
         users: {
           create: {
             role: Role.SUPERADMIN,

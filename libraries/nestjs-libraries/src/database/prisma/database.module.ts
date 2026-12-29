@@ -21,6 +21,17 @@ import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 import { PaymentProviderManager } from '@gitroom/nestjs-libraries/services/payment/payment.provider.manager';
 import { RevenueCatProvider } from '@gitroom/nestjs-libraries/services/payment/providers/revenuecat.provider';
+import { RazorpayProvider } from '@gitroom/nestjs-libraries/services/payment/providers/razorpay.provider';
+import { CampaignRepository } from '@gitroom/nestjs-libraries/database/prisma/campaigns/campaign.repository';
+import { CampaignService } from '@gitroom/nestjs-libraries/database/prisma/campaigns/campaign.service';
+import { ReportRepository } from '@gitroom/nestjs-libraries/database/prisma/reports/report.repository';
+import { ReportService } from '@gitroom/nestjs-libraries/database/prisma/reports/report.service';
+import { TimingService } from '@gitroom/nestjs-libraries/database/prisma/timing/timing.service';
+import { LibraryRepository } from '@gitroom/nestjs-libraries/database/prisma/library/library.repository';
+import { LibraryService } from '@gitroom/nestjs-libraries/database/prisma/library/library.service';
+import { ShortLinkRepository } from '@gitroom/nestjs-libraries/database/prisma/short-links/short.link.repository';
+import { InboxService } from '@gitroom/nestjs-libraries/database/prisma/inbox/inbox.service';
+import { LocalCopyService } from '@gitroom/nestjs-libraries/services/mejora/local.copy.service';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { AttributionProviderManager } from '@gitroom/nestjs-libraries/services/attribution/attribution.provider.manager';
 import { LeadJourneyProvider } from '@gitroom/nestjs-libraries/services/attribution/providers/leadjourney.provider';
@@ -84,9 +95,20 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     PostsService,
     PostsRepository,
     StripeService,
+    RazorpayProvider,
     PaymentService,
     PaymentProviderManager,
     RevenueCatProvider,
+    CampaignRepository,
+    CampaignService,
+    ReportRepository,
+    ReportService,
+    TimingService,
+    LibraryRepository,
+    LibraryService,
+    ShortLinkRepository,
+    InboxService,
+    LocalCopyService,
     AttributionService,
     AttributionProviderManager,
     LeadJourneyProvider,

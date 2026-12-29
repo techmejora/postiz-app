@@ -219,7 +219,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
           <Logo />
         </div>
 
-        <div className="bg-[#1A1919] rounded-[16px] p-[32px] flex flex-col gap-[24px]">
+        <div className="bg-newBgColorInner border border-newBorder rounded-[20px] p-[32px] flex flex-col gap-[24px] shadow-previewShadow">
           <div className="flex flex-col items-center gap-[16px]">
             {appInfo.app.picture?.path ? (
               <img
@@ -228,7 +228,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                 className="w-[64px] h-[64px] rounded-full object-cover"
               />
             ) : (
-              <div className="w-[64px] h-[64px] rounded-full bg-[#2A2929] flex items-center justify-center text-[24px] text-gray-400">
+              <div className="w-[64px] h-[64px] rounded-full bg-newBgColor flex items-center justify-center text-[24px] text-textItemBlur">
                 {appInfo.app.name?.[0]?.toUpperCase() || '?'}
               </div>
             )}
@@ -258,9 +258,9 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
             />
           ) : (
             <>
-              <div className="border-t border-[#2A2929] pt-[16px]">
+              <div className="border-t border-newBorder pt-[16px]">
                 <div className="text-[14px] text-gray-400 mb-[12px]">
-                  This application is requesting access to your Postiz
+                  This application is requesting access to your Mejora Social
                   account. It will be able to:
                 </div>
                 <ul className="text-[14px] list-disc list-inside space-y-[4px]">
@@ -291,7 +291,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                   <button
                     onClick={() => handleAction('deny')}
                     disabled={submitting}
-                    className="flex-1 bg-[#2A2929] hover:bg-[#3A3939] disabled:opacity-50 text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
+                    className="flex-1 bg-btnSimple hover:bg-boxHover disabled:opacity-50 text-btnText rounded-[12px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
                   >
                     Deny
                   </button>
@@ -301,7 +301,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                   onClick={signIn}
                   className="bg-[#612BD3] hover:bg-[#7B3FF2] text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors"
                 >
-                  Sign in to Postiz
+                  Sign in to Mejora Social
                 </button>
               )}
 

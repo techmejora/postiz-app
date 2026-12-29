@@ -24,6 +24,7 @@ import { AgentGraphService } from '@gitroom/nestjs-libraries/agent/agent.graph.s
 import { Response } from 'express';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { ShortLinkService } from '@gitroom/nestjs-libraries/short-linking/short.link.service';
+import { LocalCopyService } from '@gitroom/nestjs-libraries/services/mejora/local.copy.service';
 import { CreateTagDto } from '@gitroom/nestjs-libraries/dtos/posts/create.tag.dto';
 import {
   AuthorizationActions,
@@ -42,7 +43,8 @@ export class PostsController {
   constructor(
     private _postsService: PostsService,
     private _agentGraphService: AgentGraphService,
-    private _shortLinkService: ShortLinkService
+    private _shortLinkService: ShortLinkService,
+    private _localCopyService: LocalCopyService
   ) {}
 
   @Get('/:id/statistics')
@@ -271,6 +273,14 @@ export class PostsController {
     @Body() body: CreateGeneratedPostsDto
   ) {
     return this._postsService.generatePostsDraft(org.id, body);
+  }
+
+  @Post('/generator/local')
+  localCaptions(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: { content?: string }
+  ) {
+    return this._localCopyService.captions(org.id, body.content || '');
   }
 
   @Post('/generator')

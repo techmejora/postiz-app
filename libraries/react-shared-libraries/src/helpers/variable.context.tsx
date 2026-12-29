@@ -4,6 +4,7 @@ import { createContext, FC, ReactNode, useContext, useEffect } from 'react';
 interface VariableContextInterface {
   stripeClient: string;
   billingEnabled: boolean;
+  billingCurrency: 'USD' | 'INR';
   isChatBase: boolean;
   isGeneral: boolean;
   genericOauth: boolean;
@@ -43,6 +44,7 @@ interface VariableContextInterface {
 const VariableContext = createContext({
   stripeClient: '',
   billingEnabled: false,
+  billingCurrency: 'USD',
   isGeneral: true,
   genericOauth: false,
   isChatBase: false,

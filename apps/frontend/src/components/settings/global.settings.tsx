@@ -6,6 +6,8 @@ import dynamic from 'next/dynamic';
 import AuthenticationComponent from '@gitroom/frontend/components/settings/authentication.component';
 import EmailNotificationsComponent from '@gitroom/frontend/components/settings/email-notifications.component';
 import ShortlinkPreferenceComponent from '@gitroom/frontend/components/settings/shortlink-preference.component';
+import PostsPausedComponent from '@gitroom/frontend/components/settings/posts-paused.component';
+import { LibrarySettings } from '@gitroom/frontend/components/settings/library.settings';
 import DeleteAccountComponent from '@gitroom/frontend/components/settings/delete-account.component';
 
 const MetricComponent = dynamic(
@@ -23,6 +25,8 @@ export const GlobalSettings = () => {
       <AuthenticationComponent />
       <MetricComponent />
       <EmailNotificationsComponent />
+      <PostsPausedComponent />
+      <LibrarySettings />
       <ShortlinkPreferenceComponent />
       <DeleteAccountComponent />
     </div>

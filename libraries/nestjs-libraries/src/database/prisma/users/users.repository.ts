@@ -375,6 +375,37 @@ export class UsersRepository {
     });
   }
 
+  getTotp(userId: string) {
+    return this._user.model.user.findUnique({
+      where: { id: userId },
+      select: { totpSecret: true, totpEnabled: true },
+    });
+  }
+
+  setTotpSecret(userId: string, totpSecret: string) {
+    return this._user.model.user.update({
+      where: { id: userId },
+      data: { totpSecret, totpEnabled: false },
+      select: { id: true },
+    });
+  }
+
+  enableTotp(userId: string) {
+    return this._user.model.user.update({
+      where: { id: userId },
+      data: { totpEnabled: true },
+      select: { id: true, totpEnabled: true },
+    });
+  }
+
+  disableTotp(userId: string) {
+    return this._user.model.user.update({
+      where: { id: userId },
+      data: { totpEnabled: false, totpSecret: null },
+      select: { id: true, totpEnabled: true },
+    });
+  }
+
   async updateTimezone(userId: string, body: TimezoneDto) {
     await this._user.model.user.update({
       where: {

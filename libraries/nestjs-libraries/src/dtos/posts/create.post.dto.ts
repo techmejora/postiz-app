@@ -131,6 +131,14 @@ export class CreatePostDto {
   @ValidateNested({ each: true })
   tags: Tags[];
 
+  @IsOptional()
+  @IsBoolean()
+  requireApproval?: boolean;
+
+  @IsOptional()
+  @IsString()
+  campaignId?: string;
+
   @IsDefined()
   @Type(() => Post)
   @IsArray()
