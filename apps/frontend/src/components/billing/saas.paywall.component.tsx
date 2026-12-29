@@ -90,7 +90,7 @@ export const SaasPaywall = () => {
               <div className="text-[18px] font-[700]">{plan.label}</div>
               <div className="text-[32px] font-[700]">
                 {plan.currency === 'INR' ? '₹' : '$'}
-                {plan.month_price}
+                {Number(plan.month_price).toLocaleString(plan.currency === 'INR' ? 'en-IN' : 'en-US')}
                 <span className="text-[14px] font-[500] text-textItemBlur"> / month</span>
               </div>
               <div className="text-[14px] text-textItemBlur">{plan.channels} channels</div>

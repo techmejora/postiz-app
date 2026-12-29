@@ -8,7 +8,10 @@ import dayjs from 'dayjs';
 import { WebhooksService } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { AuthorizationActions, Sections } from './permission.exception.class';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
-import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
+import {
+  billingLimitsApply,
+  graceIsActive,
+} from '@gitroom/helpers/utils/billing.enabled';
 
 export type AppAbility = Ability<[AuthorizationActions, Sections]>;
 
@@ -71,6 +74,27 @@ export class PermissionsService {
     const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(permission);
 
     const flags = await this._organizationRepository.getSchedulingFlags(orgId);
+    const currentSubscription =
+      await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
+    const unpaid =
+      billingLimitsApply(flags || false) &&
+      !currentSubscription &&
+      !graceIsActive(flags?.graceUntil);
+
+    if (unpaid) {
+      for (const [action, section] of requestedPermission) {
+        if (section === Sections.ADMIN && isAdmin) {
+          can(action, section);
+        }
+      }
+      return build({
+        detectSubjectType: (item) =>
+          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+          // @ts-ignore
+          item.constructor,
+      });
+    }
+
     if (
       requestedPermission.length === 0 ||
       !billingLimitsApply(flags || false)

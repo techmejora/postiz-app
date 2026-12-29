@@ -2,13 +2,11 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
-import acceptLanguage from 'accept-language';
 import {
   cookieName,
+  fallbackLng,
   headerName,
-  languages,
 } from '@gitroom/react/translation/i18n.config';
-acceptLanguage.languages(languages);
 
 // This function can be marked `async` if using `await` inside
 export async function proxy(request: NextRequest) {
@@ -16,17 +14,11 @@ export async function proxy(request: NextRequest) {
   // the mobile app's ?loggedAuth= only signs in its /provider/ pages, which
   // are let through below
   const authCookie = request.cookies.get('auth') || request.headers.get('auth');
-  const lng = request.cookies.has(cookieName)
-    ? acceptLanguage.get(request.cookies.get(cookieName).value)
-    : acceptLanguage.get(
-        request.headers.get('Accept-Language') ||
-          request.headers.get('accept-language')
-      );
+  // Mejora Social is English only.
+  const lng = fallbackLng;
 
   const requestHeaders = new Headers(request.headers);
-  if (lng) {
-    requestHeaders.set(headerName, lng);
-  }
+  requestHeaders.set(headerName, lng);
 
   const topResponse = NextResponse.next({
     request: {

@@ -107,6 +107,8 @@ describe('razorpay', () => {
     } as NodeJS.ProcessEnv;
     assert.equal(inrMonthlyPrice('PRO', env), 5100);
     assert.equal(inrMonthlyPrice('STANDARD', env), 499);
+    assert.equal(inrMonthlyPrice('TEAM', env), 999);
+    assert.equal(inrMonthlyPrice('PRO', {} as NodeJS.ProcessEnv), 1999);
     assert.equal(inrYearlyPrice('STANDARD', env), 6420);
     assert.equal(inrYearlyPrice('PRO', env), 28140);
     assert.equal(razorpayPlanId('PRO', 'MONTHLY', env), 'plan_pro');

@@ -9,8 +9,9 @@ import { SaasPaywall } from '@gitroom/frontend/components/billing/saas.paywall.c
 export const SaasBillingComponent = () => {
   const fetch = useFetch();
   const user = useUser();
-  const [currency, setCurrency] = useState<'INR' | 'USD'>('INR');
+  const [currency, setCurrency] = useState<'INR' | 'USD'>('USD');
   const [plans, setPlans] = useState<any[]>([]);
+  const [currencyReady, setCurrencyReady] = useState(false);
   const loadInvoices = useCallback(async () => {
     return (await fetch('/billing/invoices')).json();
   }, [fetch]);
@@ -21,10 +22,23 @@ export const SaasBillingComponent = () => {
   const { data: billing, mutate } = useSWR('billing-current', loadSub);
 
   useEffect(() => {
+    fetch('/public/saas/pricing')
+      .then((response) => response.json())
+      .then((data) => {
+        setCurrency(data.currency === 'INR' ? 'INR' : 'USD');
+        setPlans(data.plans || []);
+        setCurrencyReady(true);
+      });
+  }, [fetch]);
+
+  useEffect(() => {
+    if (!currencyReady) {
+      return;
+    }
     fetch(`/public/saas/pricing?currency=${currency}`)
       .then((response) => response.json())
       .then((data) => setPlans(data.plans || []));
-  }, [currency, fetch]);
+  }, [currency, currencyReady, fetch]);
 
   if (user?.tier?.current === 'FREE') {
     return <SaasPaywall />;
@@ -96,7 +110,7 @@ export const SaasBillingComponent = () => {
                 <div className="font-[700]">{plan.label}</div>
                 <div>
                   {plan.currency === 'INR' ? '₹' : '$'}
-                  {plan.month_price} / month · {plan.channels} channels
+                  {Number(plan.month_price).toLocaleString(plan.currency === 'INR' ? 'en-IN' : 'en-US')} / month · {plan.channels} channels
                 </div>
                 <button
                   type="button"

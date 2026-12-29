@@ -15,6 +15,7 @@ import {
   monthlyPlanId,
   normalizeCurrency,
   publicPlans,
+  razorpayMockEnabled,
 } from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
 import {
   cancelRazorpaySubscription,
@@ -62,10 +63,20 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       const subscription = event?.payload?.subscription?.entity;
       const payment = event?.payload?.payment?.entity;
       const organizationId = await this.organizationIdFor(subscription, payment);
-      const tier = isInrCheckoutTier(subscription?.notes?.tier)
+      const notedTier = isInrCheckoutTier(subscription?.notes?.tier)
         ? subscription.notes.tier
         : isInrCheckoutTier(payment?.notes?.tier)
         ? payment.notes.tier
+        : undefined;
+      const existing = organizationId
+        ? await this._subscriptionService.getSubscriptionByOrganizationId(
+            organizationId
+          )
+        : null;
+      const tier = notedTier
+        ? notedTier
+        : isInrCheckoutTier(existing?.subscriptionTier || '')
+        ? existing!.subscriptionTier
         : 'STANDARD';
 
       const active = [
@@ -221,22 +232,34 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     if (!razorpayConfigured()) {
       throw new HttpException('Billing is not configured', 400);
     }
+    if (body.period && body.period !== 'MONTHLY') {
+      throw new HttpException('Only monthly plans are offered', 400);
+    }
     if (!isInrCheckoutTier(body.billing)) {
       throw new HttpException('Unknown plan', 400);
     }
     const currency = normalizeCurrency(body.currency);
     const planId = monthlyPlanId(body.billing, currency);
-    if (!planId) {
+    if (!planId && !razorpayMockEnabled()) {
       throw new HttpException(
         `Set the ${currency} Razorpay plan id for ${body.billing} before checkout`,
         400
       );
     }
 
+    if (razorpayMockEnabled()) {
+      const id = `sub_mock_${organizationId.slice(0, 8)}_${body.billing}_${Date.now()}`;
+      return {
+        provider: RAZORPAY_PROVIDER,
+        id,
+        url: `${process.env.FRONTEND_URL || ''}/billing?check=${id}`,
+      };
+    }
+
     const created = await createRazorpaySubscription({
       keyId: process.env.RAZORPAY_KEY_ID!,
       keySecret: process.env.RAZORPAY_KEY_SECRET!,
-      planId,
+      planId: planId!,
       organizationId,
       tier: body.billing,
       period: 'MONTHLY',
@@ -261,6 +284,15 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     if (!cancel) {
       return { cancel_at: subscription.cancelAt, unchanged: true };
     }
+    if (razorpayMockEnabled()) {
+      const cancelAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      await this._prisma.subscription.update({
+        where: { organizationId },
+        data: { cancelAt },
+        select: { id: true },
+      });
+      return { cancel_at: cancelAt, unchanged: false };
+    }
     const result = await cancelRazorpaySubscription({
       keyId: process.env.RAZORPAY_KEY_ID!,
       keySecret: process.env.RAZORPAY_KEY_SECRET!,
@@ -282,10 +314,11 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     organizationId: string,
     subscriptionId: string
   ) {
-    return this._subscriptionService.checkSubscription(
+    const row = await this._subscriptionService.checkSubscription(
       organizationId,
       subscriptionId
     );
+    return row ? 2 : 0;
   }
 
   override async getInvoices(organizationId: string) {

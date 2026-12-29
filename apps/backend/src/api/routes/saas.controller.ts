@@ -23,7 +23,7 @@ export class SaasController {
       countryFromHeaders(req.headers as Record<string, string | string[] | undefined>);
     const selected = currency
       ? normalizeCurrency(currency.toUpperCase())
-      : currencyForCountry(detectedCountry || 'IN');
+      : currencyForCountry(detectedCountry);
     return {
       country: detectedCountry || null,
       currency: selected,

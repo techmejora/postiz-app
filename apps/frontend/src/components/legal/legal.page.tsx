@@ -2,9 +2,9 @@ import { PublicFooter } from '@gitroom/frontend/components/billing/saas.paywall.
 import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
 
 const BUSINESS = {
-  name: 'TECH MEJORA',
-  email: 'thetechmejora@gmail.com',
-  phone: '+91 9894899550',
+  name: process.env.BUSINESS_NAME || 'TECH MEJORA',
+  email: process.env.BUSINESS_EMAIL || 'thetechmejora@gmail.com',
+  phone: process.env.BUSINESS_PHONE || '+91 9894899550',
 };
 
 export const LegalPage = ({

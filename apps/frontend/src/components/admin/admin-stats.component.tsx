@@ -191,6 +191,24 @@ export const AdminStatsComponent: FC = () => {
           >
             Grant access
           </button>
+          <button
+            type="button"
+            className="h-[40px] px-[14px] rounded-[12px] bg-btnSimple text-[14px] font-[600]"
+            onClick={async () => {
+              const response = await fetch('/admin/complimentary', {
+                method: 'POST',
+                body: JSON.stringify({ email: grantEmail, complimentary: false }),
+              });
+              const body = await response.json().catch(() => ({}));
+              setGrantMessage(
+                response.ok
+                  ? `Updated ${body.updated || 0} workspace(s)`
+                  : 'Could not revoke complimentary access'
+              );
+            }}
+          >
+            Revoke access
+          </button>
         </div>
         {grantMessage && <div className="text-[13px] text-textItemBlur">{grantMessage}</div>}
       </div>

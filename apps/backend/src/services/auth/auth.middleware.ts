@@ -155,6 +155,14 @@ export class AuthMiddleware implements NestMiddleware {
         await this._organizationService.updateApiKey(setOrg.id);
       }
 
+      await this._organizationService.expireGrace(setOrg.id);
+      const refreshed = await this._organizationService.getOrgByIdWithSubscription(
+        setOrg.id
+      );
+      if (refreshed) {
+        Object.assign(setOrg, refreshed);
+      }
+
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-expect-error
       req.user = user;

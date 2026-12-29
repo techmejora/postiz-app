@@ -85,6 +85,10 @@ export function currencyForCountry(country?: string | null): BillingCurrency {
   return (country || '').toUpperCase() === 'IN' ? 'INR' : 'USD';
 }
 
+export function razorpayMockEnabled(env: NodeJS.ProcessEnv = process.env) {
+  return env.RAZORPAY_MOCK === 'true';
+}
+
 export function monthlyPrice(
   tier: string,
   currency: BillingCurrency,

@@ -4,18 +4,30 @@ import { useEffect, useState } from 'react';
 import { PublicFooter } from '@gitroom/frontend/components/billing/saas.paywall.component';
 import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
 
-export const SaasPricingPage = () => {
-  const [currency, setCurrency] = useState<'INR' | 'USD'>('INR');
+export const SaasPricingPage = ({
+  initialCountry = '',
+}: {
+  initialCountry?: string;
+}) => {
+  const [currency, setCurrency] = useState<'INR' | 'USD'>(
+    initialCountry === 'IN' ? 'INR' : 'USD'
+  );
   const [plans, setPlans] = useState<any[]>([]);
 
   const load = (next?: 'INR' | 'USD') => {
-    const query = next ? `?currency=${next}` : '';
+    const params = new URLSearchParams();
+    if (next) {
+      params.set('currency', next);
+    } else if (initialCountry) {
+      params.set('country', initialCountry);
+    }
+    const query = params.toString() ? `?${params.toString()}` : '';
     const backend = process.env.NEXT_PUBLIC_BACKEND_URL || '';
     window
       .fetch(`${backend}/public/saas/pricing${query}`)
       .then((response) => response.json())
       .then((data) => {
-        setCurrency(data.currency || next || 'INR');
+        setCurrency(data.currency || next || 'USD');
         setPlans(data.plans || []);
       });
   };
@@ -52,7 +64,7 @@ export const SaasPricingPage = () => {
               <div className="text-[18px] font-[700]">{plan.label}</div>
               <div className="text-[32px] font-[700]">
                 {plan.currency === 'INR' ? '₹' : '$'}
-                {plan.month_price}
+                {Number(plan.month_price).toLocaleString(plan.currency === 'INR' ? 'en-IN' : 'en-US')}
                 <span className="text-[14px] font-[500] text-textItemBlur"> / month</span>
               </div>
               <div className="text-[14px] text-textItemBlur">{plan.channels} channels</div>
