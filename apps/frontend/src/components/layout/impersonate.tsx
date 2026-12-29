@@ -1552,7 +1552,6 @@ const SwitchUser = () => {
 
 const GrantComplimentary = () => {
   const fetch = useFetch();
-  const user = useUser();
   const grant = useCallback(async () => {
     await fetch('/billing/complimentary', {
       method: 'POST',
@@ -1560,9 +1559,6 @@ const GrantComplimentary = () => {
     });
     window.location.reload();
   }, [fetch]);
-  if (!user?.admin) {
-    return null;
-  }
   return (
     <div
       className="px-[10px] rounded-[4px] bg-white text-black cursor-pointer"
