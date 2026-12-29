@@ -118,7 +118,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
         }
       }
 
-      if (failed && organizationId) {
+      if (failed && organizationId && existing) {
         const graceUntil = new Date(
           Date.now() + GRACE_DAYS * 24 * 60 * 60 * 1000
         );

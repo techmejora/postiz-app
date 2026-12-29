@@ -49,13 +49,16 @@ export function Register() {
   const [code, setCode] = useState(getQuery?.get('code') || '');
   const [state] = useState(getQuery?.get('state') || '');
   const [show, setShow] = useState(false);
+  const [pendingTotp, setPendingTotp] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [totpError, setTotpError] = useState('');
   useEffect(() => {
     if (provider && code) {
       load();
     }
   }, []);
   const load = useCallback(async () => {
-    const { token } = await (
+    const data = await (
       await fetch(`/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`, {
         method: 'POST',
         body: JSON.stringify({
@@ -64,13 +67,46 @@ export function Register() {
         }),
       })
     ).json();
-    if (token) {
-      setCode(token);
+    if (data.totpRequired && data.pending) {
+      setPendingTotp(data.pending);
+      return;
+    }
+    if (data.token) {
+      setCode(data.token);
       setShow(true);
     }
   }, [provider, code]);
   if (!code && !provider) {
     return <RegisterAfter token="" provider="LOCAL" />;
+  }
+  if (pendingTotp) {
+    return (
+      <div className="flex flex-col gap-[12px]">
+        <div className="text-[16px] font-[600]">Authenticator code</div>
+        <input
+          value={totpCode}
+          onChange={(event) => setTotpCode(event.target.value)}
+          placeholder="6-digit code"
+          className="h-[44px] px-[12px] rounded-[12px] border border-newBorder bg-newBgColor"
+        />
+        {totpError && <div className="text-[13px] text-[#b42318]">{totpError}</div>}
+        <button
+          type="button"
+          className="h-[44px] rounded-[12px] bg-btnPrimary text-white font-[600]"
+          onClick={async () => {
+            const response = await fetch('/auth/oauth/totp', {
+              method: 'POST',
+              body: JSON.stringify({ pending: pendingTotp, code: totpCode }),
+            });
+            if (!response.ok) {
+              setTotpError(await response.text());
+            }
+          }}
+        >
+          Continue
+        </button>
+      </div>
+    );
   }
   if (!show) {
     return <LoadingComponent />;

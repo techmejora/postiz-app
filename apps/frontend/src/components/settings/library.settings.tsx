@@ -154,7 +154,15 @@ export const LibrarySettings = () => {
           type="button"
           className="self-start h-[36px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px]"
           onClick={async () => {
-            const setup = await (await fetch('/user/2fa/setup', { method: 'POST' })).json();
+            const response = await fetch('/user/2fa/setup', { method: 'POST' });
+            const setup = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              setTotpMessage(
+                setup.message ||
+                  'Disable two-factor authentication with a current code before setting it up again'
+              );
+              return;
+            }
             setOtpauth(setup.otpauth || '');
             setSecret(setup.secret || '');
           }}

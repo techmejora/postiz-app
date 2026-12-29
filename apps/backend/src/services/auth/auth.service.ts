@@ -152,6 +152,20 @@ export class AuthService {
     return { addedOrg, jwt: await this.jwt(user) };
   }
 
+  async finishOauthTotp(pending: string, code: string) {
+    const payload = AuthChecker.verifyJWT(pending) as
+      | { id?: string; type?: string }
+      | null;
+    if (!payload?.id || payload.type !== 'totp') {
+      throw new Error('Invalid two-factor session');
+    }
+    const user = await this._userService.getUserById(payload.id);
+    if (!user?.totpEnabled || !verifyTotp(user.totpSecret, code)) {
+      throw new Error('Invalid two-factor code');
+    }
+    return this.jwt(user);
+  }
+
   public getOrgFromCookie(cookie?: string) {
     if (!cookie) {
       return false;
@@ -418,7 +432,8 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
+    totpCode?: string
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -441,6 +456,20 @@ export class AuthService {
       provider as Provider
     );
     if (checkExists) {
+      if (checkExists.totpEnabled) {
+        if (!totpCode) {
+          return {
+            totpRequired: true,
+            pending: AuthChecker.signJWT(
+              { id: checkExists.id, type: 'totp' },
+              { expiresIn: '10m' }
+            ),
+          };
+        }
+        if (!verifyTotp(checkExists.totpSecret, totpCode)) {
+          throw new Error('Invalid two-factor code');
+        }
+      }
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth
       // accounts are always activated, so there is no activation gate to clear).

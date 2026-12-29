@@ -60,6 +60,17 @@ export class PermissionsService {
     );
   }
 
+  async workspaceIsUnpaid(orgId: string) {
+    const flags = await this._organizationRepository.getSchedulingFlags(orgId);
+    const currentSubscription =
+      await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
+    return (
+      billingLimitsApply(flags || false) &&
+      !currentSubscription &&
+      !graceIsActive(flags?.graceUntil)
+    );
+  }
+
   async check(
     orgId: string,
     created_at: Date,

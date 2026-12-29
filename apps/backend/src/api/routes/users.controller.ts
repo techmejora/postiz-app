@@ -120,7 +120,9 @@ export class UsersController {
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
         (!billingLimitsApply(organization) ||
-        (organization.graceUntil &&
+        // @ts-ignore
+        (organization?.subscription &&
+          organization.graceUntil &&
           new Date(organization.graceUntil).getTime() > Date.now())
           ? 'ULTIMATE'
           : 'FREE'),
@@ -489,8 +491,15 @@ export class UsersController {
   }
 
   @Post('/2fa/setup')
-  setupTotp(@GetUserFromRequest() user: User) {
-    return this._userService.beginTotp(user.id, user.email);
+  async setupTotp(@GetUserFromRequest() user: User) {
+    const setup = await this._userService.beginTotp(user.id, user.email);
+    if (!setup) {
+      throw new HttpException(
+        'Disable two-factor authentication with a current code before setting it up again',
+        400
+      );
+    }
+    return setup;
   }
 
   @Post('/2fa/enable')
