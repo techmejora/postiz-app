@@ -112,23 +112,8 @@ function LayoutContextInner(params: { children: ReactNode }) {
       }
 
       if (response.status === 402) {
-        const { message, canManageBillingUi } = await response
-          .clone()
-          .json()
-          .catch(() => ({}));
-        if (canManageBillingUi === false) {
-          await decision.open({
-            title: 'Payment Required',
-            onlyApprove: true,
-            approveLabel: 'OK',
-            description: `${message} Please ask an admin of your organization.`,
-          });
-          return true;
-        }
-        if (await deleteDialog(message, 'Move to billing', 'Payment Required')) {
-          window.open('/billing', '_blank');
-          return false;
-        }
+        // Unpaid workspaces already see the plan paywall. A second dialog
+        // covers that screen when leftover layout requests return 402.
         return true;
       }
       return true;

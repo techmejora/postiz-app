@@ -284,7 +284,7 @@ const PlanCard: FC<{
       <div className="flex items-baseline gap-[6px]">
         <div className="text-[40px] leading-[48px] font-[600] tracking-tight">
           {currency === 'INR' ? '₹' : '$'}
-          {price}
+          {Number(price).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US')}
         </div>
         <div
           className={clsx(
@@ -1015,7 +1015,7 @@ export const MainBillingComponent: FC<{
             <div className="text-[14px] text-textItemBlur">
               {t(
                 'billing_payment_method_description',
-                'Update your card, billing address and tax details in the secure billing portal'
+                'Manage your Razorpay subscription, invoices, and cancellation from this page'
               )}
             </div>
           </div>
@@ -1047,7 +1047,7 @@ export const MainBillingComponent: FC<{
               onClick={updatePayment}
               className="h-[44px] px-[16px] rounded-[8px] bg-btnSimple text-btnText text-[14px] font-[500] hover:opacity-80 transition-opacity"
             >
-              {t('billing_update_payment_method', 'Update payment method')}
+              {t('billing_update_payment_method', 'Open billing')}
             </button>
             {user?.isTrailing && !subscription?.cancelAt && (
               <button

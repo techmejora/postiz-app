@@ -187,8 +187,11 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     payment: any,
     subscription: any
   ) {
-    const externalId = payment?.id || `${type}:${subscription?.id || 'unknown'}`;
     const amount = Number(payment?.amount || 0);
+    if (!amount) {
+      return;
+    }
+    const externalId = payment?.id || `${type}:${subscription?.id || 'unknown'}`;
     const currency = payment?.currency || subscription?.notes?.currency || 'INR';
     try {
       await this._prisma.billingReceipt.upsert({

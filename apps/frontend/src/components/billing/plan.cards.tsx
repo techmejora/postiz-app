@@ -29,7 +29,8 @@ const FEATURES: Record<string, string[]> = {
 };
 
 export function formatPlanPrice(amount: number, currency: 'INR' | 'USD') {
-  return currency === 'INR' ? `₹${amount}` : `$${amount}`;
+  const formatted = amount.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US');
+  return currency === 'INR' ? `₹${formatted}` : `$${formatted}`;
 }
 
 export const PlanCards = ({
