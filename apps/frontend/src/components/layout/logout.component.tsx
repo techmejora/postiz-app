@@ -8,7 +8,7 @@ import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
   const fetch = useFetch();
-  const { isGeneral, isSecured } = useVariables();
+  const { isGeneral } = useVariables();
   const t = useT();
 
   const logout = useCallback(async () => {
@@ -21,16 +21,18 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
         t('yes_logout', 'Yes logout')
       )
     ) {
-      if (!isSecured) {
-        setCookie('auth', '', -10);
-      } else {
+      try {
         await fetch('/user/logout', {
           method: 'POST',
+          credentials: 'include',
         });
+      } catch {
+        // the /auth/logout route still clears the domain cookie
       }
-      window.location.href = '/';
+      setCookie('auth', '', -10);
+      window.location.href = '/auth/logout';
     }
-  }, []);
+  }, [fetch, t]);
   return (
     <>
       <div className="cursor-pointer" onClick={logout}>

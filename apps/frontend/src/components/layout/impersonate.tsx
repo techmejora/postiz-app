@@ -1572,7 +1572,7 @@ const GrantComplimentary = () => {
 export const Impersonate = () => {
   const fetch = useFetch();
   const [name, setName] = useState('');
-  const { isSecured, billingEnabled } = useVariables();
+  const { billingEnabled } = useVariables();
   const user = useUser();
   const load = useCallback(async () => {
     if (!name) {
@@ -1582,18 +1582,20 @@ export const Impersonate = () => {
     return value;
   }, [name]);
   const stopImpersonating = useCallback(async () => {
-    if (!isSecured) {
-      setCookie('impersonate', '', -10);
-    } else {
+    try {
       await fetch(`/user/impersonate`, {
         method: 'POST',
+        credentials: 'include',
         body: JSON.stringify({
           id: '',
         }),
       });
+    } catch {
+      // reload still drops a client-only impersonate cookie
     }
+    setCookie('impersonate', '', -10);
     window.location.reload();
-  }, []);
+  }, [fetch]);
   const t = useT();
 
   const setUser = useCallback(
