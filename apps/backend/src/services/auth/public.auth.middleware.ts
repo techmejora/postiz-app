@@ -61,6 +61,14 @@ export class PublicAuthMiddleware implements NestMiddleware {
         }
       }
 
+      await this._organizationService.expireGrace(org.id);
+      const refreshed = await this._organizationService.getOrgByIdWithSubscription(
+        org.id
+      );
+      if (refreshed) {
+        org = Object.assign(org, refreshed);
+      }
+
       if (!workspaceApiAllowed(org)) {
         res
           .status(HttpStatus.UNAUTHORIZED)

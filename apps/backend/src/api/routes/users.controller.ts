@@ -121,10 +121,14 @@ export class UsersController {
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
-        organization?.subscription?.subscriptionTier ||
+        (!organization?.subscription?.deletedAt &&
+          // @ts-ignore
+          organization?.subscription?.subscriptionTier) ||
         (!billingLimitsApply(organization) ||
         // @ts-ignore
         (organization?.subscription &&
+          // @ts-ignore
+          !organization.subscription.deletedAt &&
           organization.graceUntil &&
           new Date(organization.graceUntil).getTime() > Date.now())
           ? 'ULTIMATE'

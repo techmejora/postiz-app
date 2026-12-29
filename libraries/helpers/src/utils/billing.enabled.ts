@@ -57,7 +57,7 @@ export function workspaceHasAccess(flags?: BillingFlags | null) {
 export function workspaceApiAllowed(
   org?:
     | (BillingFlags & {
-        subscription?: unknown;
+        subscription?: { deletedAt?: Date | string | null } | null;
       })
     | null
 ) {
@@ -67,5 +67,5 @@ export function workspaceApiAllowed(
   if (!billingLimitsApply(org)) {
     return true;
   }
-  return !!org.subscription;
+  return !!org.subscription && !org.subscription.deletedAt;
 }

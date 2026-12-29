@@ -68,12 +68,19 @@ export const startMcp = async (app: INestApplication) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
-      return workspaceApiAllowed(authorization.organization)
-        ? authorization.organization
-        : null;
+      await organizationService.expireGrace(authorization.organization.id);
+      const refreshed = await organizationService.getOrgByIdWithSubscription(
+        authorization.organization.id
+      );
+      const org = refreshed || authorization.organization;
+      return workspaceApiAllowed(org) ? org : null;
     }
     const org = await organizationService.getOrgByApiKey(token);
-    return workspaceApiAllowed(org) ? org : null;
+    if (!org) return null;
+    await organizationService.expireGrace(org.id);
+    const refreshed = await organizationService.getOrgByIdWithSubscription(org.id);
+    const current = refreshed || org;
+    return workspaceApiAllowed(current) ? current : null;
   };
 
   // psh_ tokens: a self-hosted Mejora Social this server relays to (McpRelayService)
@@ -550,9 +557,9 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await resolveAuth(req.params.id);
     // @ts-ignore
-    if (!req.auth || !workspaceApiAllowed(req.auth)) {
+    if (!req.auth) {
       res.status(400).send('Invalid API Key');
       return;
     }
@@ -594,9 +601,9 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await resolveAuth(req.params.id);
     // @ts-ignore
-    if (!req.auth || !workspaceApiAllowed(req.auth)) {
+    if (!req.auth) {
       res.status(400).send('Invalid API Key');
       return;
     }
