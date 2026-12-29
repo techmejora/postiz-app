@@ -467,7 +467,8 @@ export const Filters = () => {
         data-tooltip-id="tooltip"
         data-tooltip-content={t('search_posts', 'Search posts')}
         onClick={openSearch}
-        className="mobile:order-2 w-[42px] h-[42px] rounded-[8px] border border-newTableBorder flex justify-center items-center cursor-pointer hover:text-textItemFocused hover:bg-boxFocused"
+        aria-label={t('search_posts', 'Search posts')}
+        className="mobile:order-2 w-[44px] h-[44px] rounded-[8px] border border-newTableBorder flex justify-center items-center cursor-pointer hover:text-textItemFocused hover:bg-boxFocused"
       >
         <SearchIcon />
       </div>

@@ -131,7 +131,21 @@ export const SettingsPopup: FC<{
   return (
     <>
       <div className="bg-newBgColorInner p-[16px] mobile:p-[12px] flex flex-col transition-all w-[240px] mobile:w-full border-e border-newBorder">
-        <div className="flex flex-1 flex-col gap-[4px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+        <label className="hidden mobile:flex flex-col gap-[6px] text-[14px] font-[600]">
+          Settings section
+          <select
+            className="h-[44px] px-[12px] rounded-[12px] border border-newBorder bg-newBgColor text-[16px]"
+            value={tab}
+            onChange={(event) => setTab(event.target.value)}
+          >
+            {list.map(({ tab: tabKey, label }) => (
+              <option key={tabKey} value={tabKey}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-1 flex-col gap-[4px] mobile:hidden">
           {list.map(({ tab: tabKey, label }) => (
             <div
               key={tabKey}

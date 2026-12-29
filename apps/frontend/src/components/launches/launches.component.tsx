@@ -834,6 +834,17 @@ export const LaunchesComponent = () => {
             )}
           </div>
           <ReviewAskBanner />
+          {sortedIntegrations.length === 0 && (
+            <div className="rounded-[14px] border border-newBorder bg-newBgColorInner px-[16px] py-[14px] flex flex-col gap-[8px]">
+              <div className="text-[16px] font-[700]">Connect your first channel</div>
+              <div className="text-[14px] text-textItemBlur">
+                Add Facebook, Instagram, or another channel before you schedule a post.
+              </div>
+              <div className="max-w-[220px]">
+                <AddProviderButton update={() => update(true)} />
+              </div>
+            </div>
+          )}
           <Filters />
           <div className="flex-1 flex">
             <Calendar />

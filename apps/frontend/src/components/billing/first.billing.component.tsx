@@ -113,7 +113,7 @@ export const FirstBillingComponent = () => {
             <button
               type="button"
               onClick={() => setSaved('INR')}
-              className={`h-[36px] px-[14px] rounded-[8px] text-[14px] ${
+              className={`h-[44px] px-[14px] rounded-[8px] text-[14px] ${
                 currency === 'INR'
                   ? 'bg-boxFocused text-textItemFocused'
                   : 'text-textItemBlur'
@@ -124,7 +124,7 @@ export const FirstBillingComponent = () => {
             <button
               type="button"
               onClick={() => setSaved('USD')}
-              className={`h-[36px] px-[14px] rounded-[8px] text-[14px] ${
+              className={`h-[44px] px-[14px] rounded-[8px] text-[14px] ${
                 currency === 'USD'
                   ? 'bg-boxFocused text-textItemFocused'
                   : 'text-textItemBlur'

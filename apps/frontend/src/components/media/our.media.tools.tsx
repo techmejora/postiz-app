@@ -68,7 +68,7 @@ export const OurMediaTools = () => {
         <input
           type="file"
           accept="video/*"
-          className="block mt-[6px]"
+          className="block mt-[6px] text-[16px] file:h-[44px] file:px-[12px] file:rounded-[8px] file:border file:border-newBorder file:bg-btnSimple"
           onChange={async (event) => {
             const file = event.target.files?.[0];
             if (!file) return;

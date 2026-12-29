@@ -195,7 +195,7 @@ export const Component: FC<{
               !modal.fullScreen
                 ? modal.top
                   ? ''
-                  : 'min-h-full pt-[100px] pb-[100px] mobile:pt-[24px] mobile:pb-[24px] mobile:px-[8px]'
+                  : 'min-h-full pt-[100px] pb-[100px] mobile:pt-0 mobile:pb-0 mobile:px-0'
                 : 'h-screen mobile:h-dvh',
               modal.size && modal.height
                 ? 'flex justify-center items-center'
@@ -206,7 +206,7 @@ export const Component: FC<{
               className={clsx(
                 !modal.removeLayout &&
                   'gap-[40px] p-[32px] mobile:gap-[24px] mobile:p-[16px]',
-                'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[24px] mobile:rounded-[16px] relative mobile:!max-w-full',
+                'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[24px] mobile:rounded-none relative mobile:!max-w-full mobile:w-full mobile:min-h-[100dvh] mobile:max-h-[100dvh] mobile:overflow-y-auto',
                 modal.destructive && 'border-2 border-red-700',
                 modal.size ? '' : 'min-w-[600px] mobile:min-w-0 mobile:w-full',
                 modal.fullScreen && 'h-full'
@@ -228,8 +228,9 @@ export const Component: FC<{
                 modal.withCloseButton ? (
                   <div className="cursor-pointer">
                     <button
-                      className="outline-none absolute end-[20px] top-[20px] mobile:end-[12px] mobile:top-[12px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
+                      className="outline-none absolute end-[20px] top-[20px] mobile:end-[8px] mobile:top-[8px] mobile:w-[44px] mobile:h-[44px] flex items-center justify-center mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
                       type="button"
+                      aria-label="Close"
                       onClick={closeModalFunction}
                     >
                       <svg
@@ -300,7 +301,7 @@ export const ModalManagerInner: FC = () => {
           isLast={modalManager.length - 1 === index}
           key={modal.id}
           modal={modal}
-          zIndex={200 + index}
+          zIndex={500 + index}
           closeModal={closeModal}
         />
       ))}
