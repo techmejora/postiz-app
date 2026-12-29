@@ -3,6 +3,7 @@ import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { BillingSubscribeDto } from '@gitroom/nestjs-libraries/dtos/billing/billing.subscribe.dto';
 import {
+  PaymentInvoice,
   PaymentPlatform,
   PaymentProvider,
   PaymentProviderAbstract,
@@ -405,7 +406,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     );
   }
 
-  override async getInvoices(organizationId: string) {
+  override async getInvoices(organizationId: string): Promise<PaymentInvoice[]> {
     const rows = await this._prisma.billingReceipt.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
@@ -432,7 +433,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
         currency: row.currency,
         created: Math.floor(row.createdAt.getTime() / 1000),
         periodEnd: Math.floor(row.createdAt.getTime() / 1000),
-        status: failed ? 'failed' : paid ? 'paid' : 'pending',
+        status: (failed ? 'failed' : paid ? 'paid' : 'pending') as PaymentInvoice['status'],
         downloadUrl: null,
         viewUrl: null,
       };
