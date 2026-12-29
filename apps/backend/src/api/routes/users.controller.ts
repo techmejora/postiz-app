@@ -304,14 +304,7 @@ export class UsersController {
   @Get('/subscription/tiers')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async tiers(@Query('currency') currency?: string) {
-    const provider = this._paymentService.getDefaultProvider('web') as {
-      getPackagesForCurrency?: (currency?: string) => Promise<unknown>;
-      getPackages: () => Promise<unknown>;
-    };
-    if (provider.getPackagesForCurrency) {
-      return provider.getPackagesForCurrency(currency);
-    }
-    return provider.getPackages();
+    return this._paymentService.getDefaultProvider('web').getPackages(currency);
   }
 
   @Post('/join-org')

@@ -218,11 +218,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     }
   }
 
-  override async getPackages() {
-    return publicPlans('INR');
-  }
-
-  async getPackagesForCurrency(currency?: string) {
+  override async getPackages(currency?: string) {
     return publicPlans(normalizeCurrency(currency));
   }
 
