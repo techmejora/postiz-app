@@ -29,6 +29,16 @@ import {
   Sections,
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import dayjs from 'dayjs';
+import {
+  countryFromHeaders,
+  currencyForCountry,
+  normalizeCurrency,
+  publicPlans,
+  BUSINESS,
+} from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
+import { razorpayMock } from '@gitroom/helpers/utils/billing.enabled';
+import { RazorpayProvider } from '@gitroom/nestjs-libraries/services/payment/providers/razorpay.provider';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 
 @ApiTags('Billing')
 @Controller('/billing')
@@ -37,7 +47,9 @@ export class BillingController {
     private _subscriptionService: SubscriptionService,
     private _notificationService: NotificationService,
     private _usersService: UsersService,
-    private _paymentService: PaymentService
+    private _paymentService: PaymentService,
+    private _razorpayProvider: RazorpayProvider,
+    private _organizationService: OrganizationService
   ) {}
 
   // Billing routes are the web platform; the org's own provider (or the web
@@ -198,6 +210,53 @@ export class BillingController {
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   getCurrentBilling(@GetOrgFromRequest() org: Organization) {
     return this._paymentService.getSubscription(org.id);
+  }
+
+  @Get('/plans')
+  async plans(
+    @Req() req: Request,
+    @Query('currency') currency?: string
+  ) {
+    const detected = currencyForCountry(countryFromHeaders(req.headers as any));
+    return {
+      currency: currency ? normalizeCurrency(currency) : detected,
+      detected,
+      plans: publicPlans(currency ? normalizeCurrency(currency) : detected),
+      business: BUSINESS,
+    };
+  }
+
+  @Post('/mock-activate')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async mockActivate(
+    @GetOrgFromRequest() org: Organization,
+    @Body()
+    body: { tier: string; currency?: string; id: string }
+  ) {
+    if (!razorpayMock()) {
+      throw new HttpException('Mock checkout is not available', 400);
+    }
+    return this._razorpayProvider.activateMock(
+      org.id,
+      body.tier,
+      body.currency || 'INR',
+      body.id
+    );
+  }
+
+  @Post('/complimentary')
+  async complimentary(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: { complimentary: boolean }
+  ) {
+    if (!user.isSuperAdmin) {
+      throw new HttpException('Unauthorized', 400);
+    }
+    return this._organizationService.setComplimentary(
+      org.id,
+      !!body.complimentary
+    );
   }
 
   @Post('/cancel')

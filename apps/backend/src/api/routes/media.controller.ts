@@ -64,7 +64,7 @@ export class MediaController {
     isPicturePrompt = false
   ) {
     const total = await this._subscriptionService.checkCredits(org);
-    if (billingLimitsApply(org.billingRequired) && total.credits <= 0) {
+    if (billingLimitsApply(org) && total.credits <= 0) {
       return false;
     }
 

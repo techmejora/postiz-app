@@ -5,7 +5,7 @@ import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/o
 import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
-import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
+import { workspaceHasAccess } from '@gitroom/helpers/utils/billing.enabled';
 
 @Injectable()
 export class PublicAuthMiddleware implements NestMiddleware {
@@ -61,7 +61,7 @@ export class PublicAuthMiddleware implements NestMiddleware {
         }
       }
 
-      if (billingLimitsApply(org.billingRequired) && !org.subscription) {
+      if (!workspaceHasAccess(org)) {
         res
           .status(HttpStatus.UNAUTHORIZED)
           .json({ msg: 'No subscription found' });

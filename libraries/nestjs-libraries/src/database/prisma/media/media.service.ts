@@ -122,7 +122,7 @@ export class MediaService {
             creditId,
           };
         },
-        billingLimitsApply(org.billingRequired)
+        billingLimitsApply(org)
       );
 
       return generating;

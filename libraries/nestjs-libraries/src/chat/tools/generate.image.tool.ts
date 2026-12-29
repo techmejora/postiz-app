@@ -51,7 +51,7 @@ export class GenerateImageTool implements AgentToolInterface {
           // Same credit gate as the dashboard's /media/generate-image route -
           // only enforced when billing is enabled (cloud), self-hosted is free
           const total = await this._subscriptionService.checkCredits(org);
-          if (billingLimitsApply(org.billingRequired) && total.credits <= 0) {
+          if (billingLimitsApply(org) && total.credits <= 0) {
             return {
               error: 'No AI image credits are available on this account.',
             };

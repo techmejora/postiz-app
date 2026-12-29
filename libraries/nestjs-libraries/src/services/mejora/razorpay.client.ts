@@ -73,6 +73,41 @@ export async function createRazorpaySubscription(input: {
   return data as RazorpaySubscriptionResult;
 }
 
+export async function updateRazorpaySubscription(input: {
+  keyId: string;
+  keySecret: string;
+  subscriptionId: string;
+  planId: string;
+  fetchImpl: typeof fetch;
+}) {
+  const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString(
+    'base64'
+  );
+  const response = await input.fetchImpl(
+    `https://api.razorpay.com/v1/subscriptions/${input.subscriptionId}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        plan_id: input.planId,
+        schedule_change_at: 'now',
+        customer_notify: 1,
+      }),
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      (data as { error?: { description?: string } })?.error?.description ||
+      'Razorpay subscription was not updated';
+    throw new Error(message);
+  }
+  return data as { id?: string; status?: string; plan_id?: string };
+}
+
 export async function cancelRazorpaySubscription(input: {
   keyId: string;
   keySecret: string;

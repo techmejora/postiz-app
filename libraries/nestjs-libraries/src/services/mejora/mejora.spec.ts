@@ -14,7 +14,16 @@ import {
   razorpaySignature,
   razorpaySignatureMatches,
 } from './razorpay.client.ts';
-import { billingLimitsApply, razorpayConfigured } from '../../../../helpers/src/utils/billing.enabled.ts';
+import {
+  billingLimitsApply,
+  razorpayConfigured,
+  workspaceHasAccess,
+} from '../../../../helpers/src/utils/billing.enabled.ts';
+import {
+  currencyForCountry,
+  monthlyPrice,
+  publicPlans,
+} from './saas.pricing.ts';
 
 describe('best time', () => {
   it('says there is not enough history under three posts', () => {
@@ -106,9 +115,15 @@ describe('razorpay', () => {
       RAZORPAY_PLAN_PRO_MONTHLY: 'plan_pro',
     } as NodeJS.ProcessEnv;
     assert.equal(inrMonthlyPrice('PRO', env), 5100);
-    assert.equal(inrMonthlyPrice('STANDARD', env), 799);
+    assert.equal(inrMonthlyPrice('STANDARD', env), 499);
     assert.equal(inrYearlyPrice('STANDARD', env), 6420);
     assert.equal(inrYearlyPrice('PRO', env), 28140);
+    assert.equal(monthlyPrice('STANDARD', 'INR'), 499);
+    assert.equal(monthlyPrice('TEAM', 'USD'), 14);
+    assert.equal(monthlyPrice('PRO', 'USD'), 29);
+    assert.equal(currencyForCountry('IN'), 'INR');
+    assert.equal(currencyForCountry('US'), 'USD');
+    assert.equal(publicPlans('USD')[0].channels, 7);
     assert.equal(razorpayPlanId('PRO', 'MONTHLY', env), 'plan_pro');
     assert.equal(razorpayPlanId('PRO', 'YEARLY', env), undefined);
 
@@ -148,6 +163,15 @@ describe('razorpay', () => {
     process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
     assert.equal(billingLimitsApply(false), false);
     assert.equal(billingLimitsApply(true), true);
+    assert.equal(
+      billingLimitsApply({ billingRequired: true, complimentary: true }),
+      false
+    );
+    assert.equal(
+      workspaceHasAccess({ billingRequired: true, complimentary: true }),
+      true
+    );
+    assert.equal(workspaceHasAccess({ billingRequired: true }), false);
     const secret = 'JBSWY3DPEHPK3PXP';
     const code = totpCode(secret, 1_700_000_000_000);
     assert.equal(verifyTotp(secret, code, 1_700_000_000_000), true);

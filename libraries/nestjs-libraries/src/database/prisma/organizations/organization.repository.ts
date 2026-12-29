@@ -292,7 +292,13 @@ export class OrganizationRepository {
   getSchedulingFlags(id: string) {
     return this._organization.model.organization.findUnique({
       where: { id },
-      select: { id: true, postsPaused: true, billingRequired: true },
+      select: {
+        id: true,
+        postsPaused: true,
+        billingRequired: true,
+        complimentary: true,
+        graceUntil: true,
+      },
     });
   }
 
@@ -301,6 +307,14 @@ export class OrganizationRepository {
       where: { id },
       data: { postsPaused },
       select: { id: true, postsPaused: true },
+    });
+  }
+
+  setComplimentary(id: string, complimentary: boolean) {
+    return this._organization.model.organization.update({
+      where: { id },
+      data: { complimentary },
+      select: { id: true, complimentary: true },
     });
   }
 
@@ -466,11 +480,13 @@ export class OrganizationRepository {
         select: {
           subscription: true,
           billingRequired: true,
+          complimentary: true,
+          graceUntil: true,
         },
       });
 
     if (
-      billingLimitsApply(checkForSubscription?.billingRequired) &&
+      billingLimitsApply(checkForSubscription) &&
       checkForSubscription?.subscription?.subscriptionTier ===
         SubscriptionTier.STANDARD
     ) {
@@ -510,8 +526,8 @@ export class OrganizationRepository {
         name: body.company,
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
         billingRequired: razorpayConfigured(),
-        allowTrial: true,
-        isTrailing: true,
+        allowTrial: false,
+        isTrailing: false,
         users: {
           create: {
             role: Role.SUPERADMIN,

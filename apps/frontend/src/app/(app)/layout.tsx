@@ -17,12 +17,12 @@ import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.
 import { XPixelComponent } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { LinkedInPixelComponent } from '@gitroom/frontend/components/layout/linkedin.pixel.component';
 import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
-import { cookies } from 'next/headers';
-import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
+import { cookies, headers } from 'next/headers';
 import {
-  cookieName,
-  fallbackLng,
-} from '@gitroom/react/translation/i18n.config';
+  countryFromHeaders,
+  currencyForCountry,
+} from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import { HtmlComponent } from '@gitroom/frontend/components/layout/html.component';
 import Script from 'next/script';
 import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.dir.client';
@@ -30,7 +30,22 @@ import { razorpayConfigured } from '@gitroom/helpers/utils/billing.enabled';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
-  const language = cookieStore.get(cookieName)?.value || fallbackLng;
+  const language = 'en';
+  const headerStore = await headers();
+  const detectedCurrency = currencyForCountry(
+    countryFromHeaders({
+      'cf-ipcountry': headerStore.get('cf-ipcountry') || undefined,
+      'x-vercel-ip-country': headerStore.get('x-vercel-ip-country') || undefined,
+      'x-country-code': headerStore.get('x-country-code') || undefined,
+      'cloudfront-viewer-country':
+        headerStore.get('cloudfront-viewer-country') || undefined,
+    })
+  );
+  const savedCurrency = cookieStore.get('billing_currency')?.value;
+  const billingCurrency =
+    savedCurrency === 'USD' || savedCurrency === 'INR'
+      ? savedCurrency
+      : detectedCurrency;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;
@@ -60,10 +75,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           environment={process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV!}
           backendUrl={process.env.NEXT_PUBLIC_BACKEND_URL!}
           plontoKey={process.env.NEXT_PUBLIC_POLOTNO!}
-          stripeClient={process.env.STRIPE_PUBLISHABLE_KEY!}
+          stripeClient=""
           isChatBase={!!process.env.CHATBASE_TOKEN}
           billingEnabled={razorpayConfigured()}
-          billingCurrency={razorpayConfigured() ? 'INR' : 'USD'}
+          billingCurrency={billingCurrency}
           discordUrl={process.env.NEXT_PUBLIC_DISCORD_SUPPORT!}
           frontEndUrl={process.env.FRONTEND_URL!}
           isGeneral={!!process.env.IS_GENERAL}

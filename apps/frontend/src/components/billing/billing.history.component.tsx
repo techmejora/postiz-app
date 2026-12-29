@@ -26,7 +26,7 @@ interface Invoice {
 
 const PAGE_SIZE = 10;
 // invoices under $10 (trial starts, proration leftovers) are left out of the history
-export const MIN_AMOUNT = 1000;
+export const MIN_AMOUNT = 0;
 
 export const useInvoices = () => {
   const fetch = useFetch();

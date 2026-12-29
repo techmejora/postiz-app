@@ -8,6 +8,7 @@ import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.man
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
+import { workspaceHasAccess } from '@gitroom/helpers/utils/billing.enabled';
 
 export const removeAuth = (res: Response) => {
   res.cookie('auth', '', {
@@ -121,6 +122,19 @@ export class AuthMiddleware implements NestMiddleware {
             orgId: loadImpersonate.organization.id,
             paymentId: loadImpersonate.organization.paymentId,
           });
+          const impersonatePath = (req.path || req.url || '').split('?')[0];
+          const impersonateBillingOpen =
+            impersonatePath.startsWith('/user/self') ||
+            impersonatePath.startsWith('/user/organizations') ||
+            impersonatePath.startsWith('/billing') ||
+            impersonatePath.startsWith('/notifications');
+          if (
+            !impersonateBillingOpen &&
+            !workspaceHasAccess(loadImpersonate.organization as any)
+          ) {
+            res.status(402).json({ msg: 'Choose a plan to continue' });
+            return;
+          }
           next();
           return;
         }
@@ -169,6 +183,18 @@ export class AuthMiddleware implements NestMiddleware {
         orgId: setOrg.id,
         paymentId: setOrg.paymentId,
       });
+
+      const path = (req.path || req.url || '').split('?')[0];
+      const billingOpen =
+        path.startsWith('/user/self') ||
+        path.startsWith('/user/organizations') ||
+        path.startsWith('/user/logout') ||
+        path.startsWith('/billing') ||
+        path.startsWith('/notifications');
+      if (!billingOpen && !workspaceHasAccess(setOrg as any)) {
+        res.status(402).json({ msg: 'Choose a plan to continue' });
+        return;
+      }
     } catch (err) {
       throw new HttpForbiddenException();
     }

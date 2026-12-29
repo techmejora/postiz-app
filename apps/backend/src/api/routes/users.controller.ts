@@ -11,7 +11,10 @@ import {
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
-import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
+import {
+  billingLimitsApply,
+  isComplimentaryEmail,
+} from '@gitroom/helpers/utils/billing.enabled';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
@@ -97,6 +100,23 @@ export class UsersController {
     }
 
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
+    if (
+      isComplimentaryEmail(user.email) &&
+      // @ts-ignore
+      !organization.complimentary
+    ) {
+      await this._orgService.setComplimentary(organization.id, true);
+      // @ts-ignore
+      organization.complimentary = true;
+    }
+    const billingFlags = {
+      billingRequired: organization.billingRequired,
+      // @ts-ignore
+      complimentary: organization.complimentary,
+      // @ts-ignore
+      graceUntil: organization.graceUntil,
+    };
+    const limitsApply = billingLimitsApply(billingFlags);
     // @ts-ignore
     const { password, totpSecret, ...safeUser } = user;
     return {
@@ -104,24 +124,23 @@ export class UsersController {
       totpEnabled: !!user.totpEnabled,
       orgId: organization.id,
       orgName: organization.name,
-      totalChannels: !billingLimitsApply(organization.billingRequired)
+      totalChannels: !limitsApply
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!billingLimitsApply(organization.billingRequired) ? 'ULTIMATE' : 'FREE'),
+        (!limitsApply ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !billingLimitsApply(organization.billingRequired)
-        ? false
-        : organization?.isTrailing,
-      allowTrial: organization?.allowTrial,
+      isTrailing: !limitsApply ? false : organization?.isTrailing,
+      allowTrial: false,
+      complimentary: !!billingFlags.complimentary,
       streakSince: organization?.streakSince || null,
       publicApi: (await this._orgService.canSeeApiKey(
         organization.id,
@@ -284,8 +303,15 @@ export class UsersController {
 
   @Get('/subscription/tiers')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
-  async tiers() {
-    return this._paymentService.getDefaultProvider('web').getPackages();
+  async tiers(@Query('currency') currency?: string) {
+    const provider = this._paymentService.getDefaultProvider('web') as {
+      getPackagesForCurrency?: (currency?: string) => Promise<unknown>;
+      getPackages: () => Promise<unknown>;
+    };
+    if (provider.getPackagesForCurrency) {
+      return provider.getPackagesForCurrency(currency);
+    }
+    return provider.getPackages();
   }
 
   @Post('/join-org')

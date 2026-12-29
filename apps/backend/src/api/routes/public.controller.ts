@@ -34,6 +34,13 @@ import { ShortLinkRepository } from '@gitroom/nestjs-libraries/database/prisma/s
 import { ReviewAskLinkDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
 import { ReviewDecisionDto } from '@gitroom/nestjs-libraries/dtos/posts/review.decision.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import {
+  BUSINESS,
+  countryFromHeaders,
+  currencyForCountry,
+  normalizeCurrency,
+  publicPlans,
+} from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
 
 const pump = promisify(pipeline);
 
@@ -50,6 +57,31 @@ export class PublicController {
     private _usersService: UsersService,
     private _shortLinks: ShortLinkRepository
   ) {}
+
+  @Get('/plans')
+  async plans(
+    @Req() req: Request,
+    @Query('currency') currency?: string
+  ) {
+    const detected = currencyForCountry(
+      countryFromHeaders(req.headers as Record<string, string | string[] | undefined>)
+    );
+    const selected = currency ? normalizeCurrency(currency) : detected;
+    return {
+      currency: selected,
+      detected,
+      country: countryFromHeaders(
+        req.headers as Record<string, string | string[] | undefined>
+      ),
+      plans: publicPlans(selected),
+      business: BUSINESS,
+    };
+  }
+
+  @Get('/business')
+  business() {
+    return BUSINESS;
+  }
 
   @Get('/s/:code')
   async shortLink(@Param('code') code: string, @Res() res: Response) {
