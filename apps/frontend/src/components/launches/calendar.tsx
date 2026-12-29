@@ -542,7 +542,9 @@ export const WeekView = () => {
       const day = weekStart.add(i, 'day');
       days.push({
         name: day.format('dddd'),
+        short: day.format('ddd'),
         day: day.format('L'),
+        shortDay: day.format('D'),
         date: day,
       });
     }
@@ -552,19 +554,22 @@ export const WeekView = () => {
   return (
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 relative">
-        <div className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:72px_repeat(7,_minmax(100px,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+        <div className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] tablet:[grid-template-columns:56px_repeat(7,_minmax(0,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
           <div className="z-10 bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0"></div>
           {localizedDays.map((day, index) => (
             <div
               key={day.name}
-              className="p-2 text-center bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0 z-[20]"
+              className="p-2 tablet:px-[4px] text-center bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0 z-[20] min-w-0"
             >
-              <div className="text-[14px] font-[500] text-newTableText">
+              <div className="text-[14px] tablet:text-[12px] font-[500] text-newTableText truncate max-w-full mobile:hidden">
                 {day.name}
+              </div>
+              <div className="hidden mobile:block text-[12px] font-[500] text-newTableText truncate max-w-full">
+                {day.short}
               </div>
               <div
                 className={clsx(
-                  'text-[14px] font-[600] flex items-center justify-center gap-[6px]',
+                  'text-[14px] tablet:text-[11px] font-[600] flex items-center justify-center gap-[6px] max-w-full truncate',
                   day.day === newDayjs().format('L') &&
                     'text-newTableTextFocused'
                 )}
@@ -572,7 +577,8 @@ export const WeekView = () => {
                 {day.day === newDayjs().format('L') && (
                   <div className="w-[6px] h-[6px] bg-newTableTextFocused rounded-full" />
                 )}
-                {day.day}
+                <span className="mobile:hidden">{day.day}</span>
+                <span className="hidden mobile:inline">{day.shortDay}</span>
               </div>
             </div>
           ))}
@@ -655,7 +661,7 @@ export const MonthView = () => {
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 flex relative">
         {/* on phones the whole month fits the width, posts show as channel avatars */}
-        <div className="grid grid-cols-7 tablet:[grid-template-columns:repeat(7,_minmax(100px,_1fr))] mobile:!grid-cols-7 grid-rows-[62px_auto] mobile:grid-rows-[36px_auto] gap-[4px] mobile:gap-[2px] rounded-[10px] absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
+        <div className="grid grid-cols-7 tablet:[grid-template-columns:repeat(7,_minmax(0,_1fr))] mobile:!grid-cols-7 grid-rows-[62px_auto] mobile:grid-rows-[36px_auto] gap-[4px] mobile:gap-[2px] rounded-[10px] absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
           {localizedDays.map((day) => (
             <div
               key={day.name}

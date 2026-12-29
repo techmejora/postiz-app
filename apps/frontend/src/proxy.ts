@@ -34,6 +34,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`/auth/login-required`, nextUrl.href));
   }
 
+  // Signed-in visitors still land in the app, unless this is a team invite.
+  // Signed-out visitors see the public home page.
+  if (
+    nextUrl.pathname === '/' &&
+    authCookie &&
+    !nextUrl.searchParams.get('org') &&
+    !request.cookies.get('org')
+  ) {
+    return NextResponse.redirect(
+      new URL(
+        !!process.env.IS_GENERAL ? '/dashboard' : `/analytics`,
+        nextUrl.href
+      )
+    );
+  }
+
   if (
     nextUrl.pathname.startsWith('/uploads/') ||
     nextUrl.pathname.startsWith('/p/') ||
@@ -44,11 +60,14 @@ export async function proxy(request: NextRequest) {
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
     nextUrl.pathname.startsWith('/oauth/authorize') ||
-    nextUrl.pathname.startsWith('/pricing') ||
-    nextUrl.pathname.startsWith('/terms') ||
-    nextUrl.pathname.startsWith('/privacy') ||
-    nextUrl.pathname.startsWith('/refund') ||
-    nextUrl.pathname.startsWith('/contact')
+    (nextUrl.pathname === '/' &&
+      !nextUrl.searchParams.get('org') &&
+      !request.cookies.get('org')) ||
+    nextUrl.pathname === '/pricing' ||
+    nextUrl.pathname === '/terms' ||
+    nextUrl.pathname === '/privacy' ||
+    nextUrl.pathname === '/refund' ||
+    nextUrl.pathname === '/contact'
   ) {
     return topResponse;
   }
@@ -92,7 +111,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/auth/login', nextUrl.href));
   }
 
-  const org = nextUrl.searchParams.get('org');
+  const org =
+    nextUrl.searchParams.get('org') || request.cookies.get('org')?.value;
   const url = new URL(nextUrl).search;
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
     const providers = ['google', 'settings'];
@@ -150,6 +170,18 @@ export async function proxy(request: NextRequest) {
       const redirect = NextResponse.redirect(
         new URL(`/?added=true`, nextUrl.href)
       );
+      redirect.cookies.set('org', '', {
+        path: '/',
+        maxAge: -1,
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: false,
+              domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+            }
+          : {}),
+      });
       if (id) {
         redirect.cookies.set('showorg', id, {
           ...(!process.env.NOT_SECURED
@@ -169,7 +201,7 @@ export async function proxy(request: NextRequest) {
     if (nextUrl.pathname === '/') {
       return NextResponse.redirect(
         new URL(
-          !!process.env.IS_GENERAL ? '/launches' : `/analytics`,
+          !!process.env.IS_GENERAL ? '/dashboard' : `/analytics`,
           nextUrl.href
         )
       );

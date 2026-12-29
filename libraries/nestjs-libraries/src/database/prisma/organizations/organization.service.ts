@@ -65,6 +65,10 @@ export class OrganizationService {
     return this._organizationRepository.getSchedulingFlags(id);
   }
 
+  setComplimentary(id: string, complimentary: boolean) {
+    return this._organizationRepository.setComplimentary(id, complimentary);
+  }
+
   expireGrace(id: string) {
     return this._organizationRepository.expireGrace(id);
   }

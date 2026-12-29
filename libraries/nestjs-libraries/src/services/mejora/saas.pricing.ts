@@ -115,6 +115,24 @@ export function monthlyPlanId(
   return value || undefined;
 }
 
+export function tierFromPlanId(
+  planId?: string | null,
+  env: NodeJS.ProcessEnv = process.env
+) {
+  if (!planId) {
+    return undefined;
+  }
+  for (const tier of INR_CHECKOUT_TIERS) {
+    if (
+      monthlyPlanId(tier, 'INR', env) === planId ||
+      monthlyPlanId(tier, 'USD', env) === planId
+    ) {
+      return tier;
+    }
+  }
+  return undefined;
+}
+
 export function publicPlans(
   currency: BillingCurrency,
   env: NodeJS.ProcessEnv = process.env

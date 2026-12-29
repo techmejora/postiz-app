@@ -1550,10 +1550,29 @@ const SwitchUser = () => {
   );
 };
 
+const GrantComplimentary = () => {
+  const fetch = useFetch();
+  const grant = useCallback(async () => {
+    await fetch('/billing/complimentary', {
+      method: 'POST',
+      body: JSON.stringify({ complimentary: true }),
+    });
+    window.location.reload();
+  }, [fetch]);
+  return (
+    <div
+      className="px-[10px] rounded-[4px] bg-white text-black cursor-pointer"
+      onClick={grant}
+    >
+      Complimentary
+    </div>
+  );
+};
+
 export const Impersonate = () => {
   const fetch = useFetch();
   const [name, setName] = useState('');
-  const { isSecured, billingEnabled } = useVariables();
+  const { billingEnabled } = useVariables();
   const user = useUser();
   const load = useCallback(async () => {
     if (!name) {
@@ -1563,18 +1582,20 @@ export const Impersonate = () => {
     return value;
   }, [name]);
   const stopImpersonating = useCallback(async () => {
-    if (!isSecured) {
-      setCookie('impersonate', '', -10);
-    } else {
+    try {
       await fetch(`/user/impersonate`, {
         method: 'POST',
+        credentials: 'include',
         body: JSON.stringify({
           id: '',
         }),
       });
+    } catch {
+      // reload still drops a client-only impersonate cookie
     }
+    setCookie('impersonate', '', -10);
     window.location.reload();
-  }, []);
+  }, [fetch]);
   const t = useT();
 
   const setUser = useCallback(
@@ -1639,6 +1660,7 @@ export const Impersonate = () => {
                 {user?.tier?.team_members && <AddTeamMember />}
                 {billingEnabled && <ManageBilling />}
                 {billingEnabled && <GrantCredits />}
+                <GrantComplimentary />
                 <SwitchUser />
               </div>
             ) : (

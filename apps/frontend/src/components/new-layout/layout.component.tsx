@@ -39,10 +39,12 @@ import { OrganizationSelector } from '@gitroom/frontend/components/layout/organi
 import { StreakComponent } from '@gitroom/frontend/components/layout/streak.component';
 import { PreConditionComponent } from '@gitroom/frontend/components/layout/pre-condition.component';
 import { AttachToFeedbackIcon } from '@gitroom/frontend/components/new-layout/sentry.feedback.component';
-import { SaasPaywall } from '@gitroom/frontend/components/billing/saas.paywall.component';
+import { FirstBillingComponent } from '@gitroom/frontend/components/billing/first.billing.component';
 import { TrialTracker } from '@gitroom/frontend/components/layout/gtm.component';
 import { setSentryUser } from '@gitroom/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@gitroom/frontend/components/layout/set.timezone';
+import { MobileNav } from '@gitroom/frontend/components/new-layout/mobile.nav';
+import { HeaderNewPost } from '@gitroom/frontend/components/new-layout/header.new.post';
 
 export const LayoutComponent = ({ children }: { children: ReactNode }) => {
   const fetch = useFetch();
@@ -106,7 +108,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
             >
               <div>{user?.admin ? <Impersonate /> : <div />}</div>
               {user.tier === 'FREE' && isGeneral && billingEnabled ? (
-                <SaasPaywall />
+                <FirstBillingComponent />
               ) : (
                 <>
                   <AnnouncementBanner />
@@ -155,7 +157,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       {/* relative: the notifications popup spans this bar on phones */}
                       <div className="relative flex bg-newBgColorInner h-[72px] mobile:h-[64px] px-[24px] mobile:px-[12px] gap-[12px] items-center border-b border-newBorder">
                         <button
-                          className="hidden mobile:flex items-center justify-center w-[36px] h-[36px] -ms-[6px] rounded-[10px] text-textItemBlur hover:text-newTextColor hover:bg-boxFocused"
+                          className="hidden mobile:flex items-center justify-center w-[44px] h-[44px] -ms-[6px] rounded-[10px] text-textItemBlur hover:text-newTextColor hover:bg-boxFocused"
                           onClick={() => setMenuOpen(true)}
                           aria-label="Open menu"
                         >
@@ -174,16 +176,24 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                             />
                           </svg>
                         </button>
-                        <div className="text-[22px] mobile:text-[18px] font-[700] tracking-[-0.03em] flex flex-1 min-w-0">
+                        <div className="text-[22px] mobile:text-[16px] font-[700] tracking-[-0.03em] flex flex-1 min-w-0">
                           <Title />
                         </div>
-                        <div className="flex gap-[16px] mobile:gap-[12px] mobile:items-center text-textItemBlur">
+                        <div className="flex gap-[16px] mobile:gap-[8px] mobile:items-center text-textItemBlur">
+                          <HeaderNewPost />
+                          <a
+                            href="/contact"
+                            className="mobile:hidden text-[14px] font-[600] hover:text-newTextColor"
+                          >
+                            Help
+                          </a>
                           <StreakComponent />
                           <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                           <OrganizationSelector />
                           <div className="hover:text-newTextColor">
                             <ModeComponent />
                           </div>
+                          <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                           <div className="contents mobile:hidden">
                             <ChromeExtensionComponent />
                           </div>
@@ -194,11 +204,12 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           <NotificationComponent />
                         </div>
                       </div>
-                      <div className="flex flex-1 min-w-0 min-h-0 overflow-y-auto mobile:flex-col bg-newBgColor">
+                      <div className="flex flex-1 min-w-0 min-h-0 overflow-y-auto mobile:flex-col mobile:pb-[24px] bg-newBgColor">
                         {children}
                       </div>
                     </div>
                   </div>
+                  <MobileNav onMore={() => setMenuOpen(true)} />
                 </>
               )}
             </div>

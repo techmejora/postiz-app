@@ -64,31 +64,31 @@ export const ReportTools = () => {
       <div className="text-[18px] font-[700] tracking-[-0.02em]">
         {t('reports', 'Reports')}
       </div>
-      <div className="flex gap-[8px]">
+      <div className="flex flex-wrap gap-[8px]">
         <button
           type="button"
-          className="h-[36px] px-[12px] rounded-[8px] bg-btnPrimary text-white text-[14px]"
+          className="h-[44px] px-[12px] rounded-[8px] bg-btnPrimary text-white text-[14px] whitespace-nowrap"
           onClick={() => download(fetch, 'csv')}
         >
           {t('export_csv', 'Export CSV')}
         </button>
         <button
           type="button"
-          className="h-[36px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px]"
+          className="h-[44px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px] whitespace-nowrap"
           onClick={() => download(fetch, 'pdf')}
         >
           {t('export_pdf', 'Export PDF')}
         </button>
         <button
           type="button"
-          className="h-[36px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px]"
+          className="h-[44px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px] whitespace-nowrap"
           onClick={() => download(fetch, 'png')}
         >
           PNG
         </button>
         <button
           type="button"
-          className="h-[36px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px]"
+          className="h-[44px] px-[12px] rounded-[8px] border border-newTableBorder text-[14px] whitespace-nowrap"
           onClick={() => download(fetch, 'jpg')}
         >
           JPG

@@ -285,6 +285,7 @@ export class OrganizationRepository {
             totalChannels: true,
             isLifetime: true,
             createdAt: true,
+            deletedAt: true,
           },
         },
       },
@@ -515,11 +516,12 @@ export class OrganizationRepository {
           subscription: true,
           billingRequired: true,
           complimentary: true,
+          graceUntil: true,
         },
       });
 
     if (
-      billingLimitsApply(checkForSubscription || false) &&
+      billingLimitsApply(checkForSubscription) &&
       checkForSubscription?.subscription?.subscriptionTier ===
         SubscriptionTier.STANDARD
     ) {

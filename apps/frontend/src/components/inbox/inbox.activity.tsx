@@ -32,11 +32,19 @@ export const InboxActivity = () => {
         )}
       </div>
       {!data?.items?.length && (
-        <div className="rounded-[14px] border border-newTableBorder bg-newBgColor px-[16px] py-[14px] text-[14px] text-textItemBlur">
-          {t(
-            'inbox_empty',
-            'No stored events yet. Nothing is invented. A live pull still needs each network to approve its own API.'
-          )}
+        <div className="rounded-[14px] border border-newTableBorder bg-newBgColor px-[16px] py-[14px] text-[14px] text-textItemBlur flex flex-col gap-[12px]">
+          <div>
+            {t(
+              'inbox_empty',
+              'No comments or messages yet. Connect a Facebook or Instagram channel, then replies will show up here.'
+            )}
+          </div>
+          <a
+            href="/launches"
+            className="self-start h-[44px] px-[14px] rounded-[10px] bg-btnPrimary text-white text-[14px] font-[600] flex items-center"
+          >
+            Connect a channel
+          </a>
         </div>
       )}
       <div className="flex flex-col gap-[12px]">

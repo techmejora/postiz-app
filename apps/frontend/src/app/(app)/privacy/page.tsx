@@ -1,19 +1,21 @@
-import { LegalPage } from '@gitroom/frontend/components/legal/legal.page';
+import { LegalPage, BUSINESS } from '@gitroom/frontend/components/legal/legal.page';
 
-export default function Page() {
+export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy">
+    <LegalPage title="Privacy Policy">
       <p>
-        TECH MEJORA operates Mejora Social. We store the account, workspace, channel, and post data needed to schedule and publish the content you create.
+        {BUSINESS.name} operates Mejora Social. We collect account details,
+        workspace content, connected channel tokens, and billing records needed
+        to run the service.
       </p>
       <p>
-        Payment card details are handled by Razorpay. We store subscription status, receipts, and the billing currency used for the charge.
+        Payments are processed by Razorpay. We store subscription status and
+        payment receipts. We do not store full card numbers.
       </p>
       <p>
-        We use your email to sign you in and to send account messages. We do not sell personal data.
-      </p>
-      <p>
-        To ask about your data, email thetechmejora@gmail.com or call +91 9894899550.
+        We use your data to provide scheduling, publishing, analytics, and
+        support. We do not sell personal data. You can ask us to correct or
+        delete account data by writing to {BUSINESS.email}.
       </p>
     </LegalPage>
   );

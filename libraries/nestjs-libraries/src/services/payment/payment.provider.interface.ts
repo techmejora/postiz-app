@@ -124,7 +124,7 @@ export abstract class PaymentProviderAbstract {
   }
 
   // Available plans / prices
-  async getPackages(): Promise<any> {
+  async getPackages(_currency?: string): Promise<any> {
     return this.notSupported();
   }
 

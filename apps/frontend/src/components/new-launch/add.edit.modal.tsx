@@ -62,8 +62,10 @@ export const AddEditModal: FC<AddEditModalProps> = (props) => {
 
   useEffect(() => {
     document.querySelector('body')?.classList.add('hideChatbase');
+    document.querySelector('body')?.classList.add('hideCopilot');
     return () => {
       document.querySelector('body')?.classList.remove('hideChatbase');
+      document.querySelector('body')?.classList.remove('hideCopilot');
     };
   }, []);
 

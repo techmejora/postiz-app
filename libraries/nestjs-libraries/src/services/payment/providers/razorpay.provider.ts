@@ -3,25 +3,33 @@ import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { BillingSubscribeDto } from '@gitroom/nestjs-libraries/dtos/billing/billing.subscribe.dto';
 import {
+  PaymentInvoice,
   PaymentPlatform,
   PaymentProvider,
   PaymentProviderAbstract,
 } from '@gitroom/nestjs-libraries/services/payment/payment.provider.interface';
 import { RAZORPAY_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
-import { razorpayConfigured } from '@gitroom/helpers/utils/billing.enabled';
+import {
+  razorpayConfigured,
+  razorpayMock,
+} from '@gitroom/helpers/utils/billing.enabled';
 import { isInrCheckoutTier } from '@gitroom/nestjs-libraries/services/mejora/inr.pricing';
 import {
   GRACE_DAYS,
   monthlyPlanId,
+  monthlyPrice,
   normalizeCurrency,
   publicPlans,
   razorpayMockEnabled,
+  tierFromPlanId,
 } from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
 import {
   cancelRazorpaySubscription,
   createRazorpaySubscription,
   razorpaySignatureMatches,
+  updateRazorpaySubscription,
 } from '@gitroom/nestjs-libraries/services/mejora/razorpay.client';
+import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 
 // Monthly Razorpay subscriptions. No request leaves this process unless
@@ -63,26 +71,32 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       const subscription = event?.payload?.subscription?.entity;
       const payment = event?.payload?.payment?.entity;
       const organizationId = await this.organizationIdFor(subscription, payment);
-      const notedTier = isInrCheckoutTier(subscription?.notes?.tier)
-        ? subscription.notes.tier
-        : isInrCheckoutTier(payment?.notes?.tier)
-        ? payment.notes.tier
-        : undefined;
       const existing = organizationId
         ? await this._subscriptionService.getSubscriptionByOrganizationId(
             organizationId
           )
         : null;
-      const tier = notedTier
-        ? notedTier
+      const chargedPlanId =
+        subscription?.plan_id || payment?.plan_id || undefined;
+      const planTier = tierFromPlanId(chargedPlanId);
+      const notedTier = isInrCheckoutTier(subscription?.notes?.tier)
+        ? subscription.notes.tier
+        : isInrCheckoutTier(payment?.notes?.tier)
+        ? payment.notes.tier
+        : undefined;
+      const tier = planTier
+        ? planTier
         : isInrCheckoutTier(existing?.subscriptionTier || '')
         ? existing!.subscriptionTier
+        : notedTier
+        ? notedTier
         : 'STANDARD';
 
       const active = [
         'subscription.activated',
         'subscription.charged',
         'subscription.resumed',
+        'payment.captured',
       ].includes(type);
       const failed = [
         'payment.failed',
@@ -190,8 +204,11 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     payment: any,
     subscription: any
   ) {
-    const externalId = payment?.id || `${type}:${subscription?.id || 'unknown'}`;
     const amount = Number(payment?.amount || 0);
+    if (!amount) {
+      return;
+    }
+    const externalId = payment?.id || `${type}:${subscription?.id || 'unknown'}`;
     const currency = payment?.currency || subscription?.notes?.currency || 'INR';
     try {
       await this._prisma.billingReceipt.upsert({
@@ -218,8 +235,8 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     }
   }
 
-  override async getPackages() {
-    return publicPlans('INR');
+  override async getPackages(currency?: string) {
+    return publicPlans(normalizeCurrency(currency));
   }
 
   override async subscribe(
@@ -239,6 +256,39 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       throw new HttpException('Unknown plan', 400);
     }
     const currency = normalizeCurrency(body.currency);
+    const existing =
+      await this._subscriptionService.getSubscriptionByOrganizationId(
+        organizationId
+      );
+
+    if (razorpayMock()) {
+      const identifier = existing?.identifier || `mock_${makeId(12)}`;
+      if (existing?.identifier) {
+        await this._subscriptionService.createOrUpdateSubscriptionByOrg(
+          false,
+          organizationId,
+          RAZORPAY_PROVIDER,
+          identifier,
+          pricing[body.billing].channel || 0,
+          body.billing,
+          'MONTHLY',
+          null
+        );
+        return {
+          provider: RAZORPAY_PROVIDER,
+          id: identifier,
+          url: `${process.env.FRONTEND_URL || ''}/billing?paid=1`,
+        };
+      }
+      return {
+        provider: RAZORPAY_PROVIDER,
+        id: identifier,
+        url: `${process.env.FRONTEND_URL || ''}/billing/mock?tier=${
+          body.billing
+        }&currency=${currency}&id=${identifier}`,
+      };
+    }
+
     const planId = monthlyPlanId(body.billing, currency);
     if (!planId && !razorpayMockEnabled()) {
       throw new HttpException(
@@ -247,12 +297,20 @@ export class RazorpayProvider extends PaymentProviderAbstract {
       );
     }
 
-    if (razorpayMockEnabled()) {
-      const id = `sub_mock_${organizationId.slice(0, 8)}_${body.billing}_${Date.now()}`;
+    if (existing?.identifier && existing.provider === RAZORPAY_PROVIDER) {
+      await updateRazorpaySubscription({
+        keyId: process.env.RAZORPAY_KEY_ID!,
+        keySecret: process.env.RAZORPAY_KEY_SECRET!,
+        subscriptionId: existing.identifier,
+        planId: planId!,
+        tier: body.billing,
+        currency,
+        fetchImpl: fetch,
+      });
       return {
         provider: RAZORPAY_PROVIDER,
-        id,
-        url: `${process.env.FRONTEND_URL || ''}/billing?check=${id}`,
+        id: existing.identifier,
+        pending: true,
       };
     }
 
@@ -274,6 +332,46 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     };
   }
 
+  async activateMock(
+    organizationId: string,
+    tier: string,
+    currency: string,
+    identifier: string
+  ) {
+    if (!razorpayMock() || !isInrCheckoutTier(tier)) {
+      throw new HttpException('Mock checkout is not available', 400);
+    }
+    await this._subscriptionService.createOrUpdateSubscriptionByOrg(
+      false,
+      organizationId,
+      RAZORPAY_PROVIDER,
+      identifier,
+      pricing[tier].channel || 0,
+      tier,
+      'MONTHLY',
+      null
+    );
+    const amount = monthlyPrice(tier, normalizeCurrency(currency)) * 100;
+    await this._prisma.billingReceipt.upsert({
+      where: {
+        provider_externalId: {
+          provider: RAZORPAY_PROVIDER,
+          externalId: `mock_pay_${identifier}`,
+        },
+      },
+      create: {
+        organizationId,
+        provider: RAZORPAY_PROVIDER,
+        externalId: `mock_pay_${identifier}`,
+        amount,
+        currency: normalizeCurrency(currency),
+        status: 'subscription.charged',
+      },
+      update: { status: 'subscription.charged' },
+    });
+    return { ok: true };
+  }
+
   override async setToCancel(organizationId: string, cancel: boolean) {
     const subscription = await this._subscriptionService.getSubscriptionByOrganizationId(
       organizationId
@@ -284,7 +382,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     if (!cancel) {
       return { cancel_at: subscription.cancelAt, unchanged: true };
     }
-    if (razorpayMockEnabled()) {
+    if (razorpayMock() || razorpayMockEnabled()) {
       const cancelAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       await this._prisma.subscription.update({
         where: { organizationId },
@@ -321,9 +419,9 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     return row ? 2 : 0;
   }
 
-  override async getInvoices(organizationId: string) {
+  override async getInvoices(organizationId: string): Promise<PaymentInvoice[]> {
     const rows = await this._prisma.billingReceipt.findMany({
-      where: { organizationId },
+      where: { organizationId, amount: { gt: 0 } },
       orderBy: { createdAt: 'desc' },
       take: 50,
       select: {
@@ -335,24 +433,24 @@ export class RazorpayProvider extends PaymentProviderAbstract {
         externalId: true,
       },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      number: row.externalId,
-      tier: null,
-      period: 'MONTHLY',
-      description: row.status,
-      amount: row.amount,
-      currency: row.currency,
-      created: Math.floor(row.createdAt.getTime() / 1000),
-      periodEnd: Math.floor(row.createdAt.getTime() / 1000),
-      status: row.status.includes('failed')
-        ? ('failed' as const)
-        : row.status.includes('charged') || row.status.includes('activated')
-        ? ('paid' as const)
-        : ('pending' as const),
-      downloadUrl: null,
-      viewUrl: null,
-    }));
+    return rows.map((row) => {
+      const failed = /fail|halt/i.test(row.status);
+      const paid = /charged|captured|activated|paid/i.test(row.status);
+      return {
+        id: row.id,
+        number: row.externalId,
+        tier: null,
+        period: 'MONTHLY',
+        description: 'Monthly subscription',
+        amount: row.amount,
+        currency: row.currency,
+        created: Math.floor(row.createdAt.getTime() / 1000),
+        periodEnd: Math.floor(row.createdAt.getTime() / 1000),
+        status: (failed ? 'failed' : paid ? 'paid' : 'pending') as PaymentInvoice['status'],
+        downloadUrl: null,
+        viewUrl: null,
+      };
+    });
   }
 
   override async portalLink() {

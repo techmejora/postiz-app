@@ -160,7 +160,7 @@ export class ClippingService {
     const flags = await this._organizationService.getSchedulingFlags(
       organizationId
     );
-    if (!billingLimitsApply(flags || false)) {
+    if (!billingLimitsApply(flags)) {
       return MAX_SOURCE_MINUTES;
     }
 

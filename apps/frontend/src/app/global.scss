@@ -522,8 +522,15 @@ div div .set-font-family {
   margin: 0;
 }
 
-.hideCopilot .copilotKitPopup {
+.hideCopilot .copilotKitPopup,
+.hideCopilot .copilotKitButton {
   display: none !important;
+}
+
+@media (max-width: 1025px) {
+  body:not(.hideCopilot) .copilotKitPopup {
+    bottom: 88px !important;
+  }
 }
 
 .hideChatbase #chatbase-bubble-button,
@@ -915,4 +922,13 @@ button.bg-forth:hover {
 :focus-visible {
   outline: 2px solid var(--new-btn-primary) !important;
   outline-offset: 2px;
+}
+
+/* iOS zooms the page when a focused field is under 16px. */
+@media (max-width: 1025px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }

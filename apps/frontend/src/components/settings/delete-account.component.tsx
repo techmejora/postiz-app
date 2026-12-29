@@ -5,7 +5,6 @@ import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { Button } from '@gitroom/react/form/button';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -37,7 +36,6 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
-  const { isSecured } = useVariables();
   const [loading, setLoading] = useState(false);
   const { mutate } = useDeleteAccountInfo();
 
@@ -91,14 +89,20 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
         return;
       }
 
-      if (!isSecured) {
-        setCookie('auth', '', -10);
+      try {
+        await fetch('/user/logout', {
+          method: 'POST',
+          credentials: 'include',
+        });
+      } catch {
+        // the /auth/logout route still clears the domain cookie
       }
-      window.location.href = '/';
+      setCookie('auth', '', -10);
+      window.location.href = '/auth/logout';
     } finally {
       setLoading(false);
     }
-  }, [isSecured]);
+  }, [fetch, mutate, t, toaster]);
 
   const loadingOverlay = loading && (
     <div className="text-textColor fixed start-0 top-0 bg-primary/80 z-[500] w-full h-full animate-fade flex flex-col items-center justify-center gap-[24px]">

@@ -108,6 +108,14 @@ export class UsersController {
     }
 
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
+    const billingFlags = {
+      billingRequired: organization.billingRequired,
+      // @ts-ignore
+      complimentary: organization.complimentary,
+      // @ts-ignore
+      graceUntil: organization.graceUntil,
+    };
+    const limitsApply = billingLimitsApply(billingFlags);
     // @ts-ignore
     const { password, totpSecret, ...safeUser } = user;
     return {
@@ -115,7 +123,7 @@ export class UsersController {
       totpEnabled: !!user.totpEnabled,
       orgId: organization.id,
       orgName: organization.name,
-      totalChannels: !billingLimitsApply(organization)
+      totalChannels: !limitsApply
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
@@ -124,7 +132,7 @@ export class UsersController {
         (!organization?.subscription?.deletedAt &&
           // @ts-ignore
           organization?.subscription?.subscriptionTier) ||
-        (!billingLimitsApply(organization) ||
+        (!limitsApply ||
         // @ts-ignore
         (organization?.subscription &&
           // @ts-ignore
@@ -133,18 +141,16 @@ export class UsersController {
           new Date(organization.graceUntil).getTime() > Date.now())
           ? 'ULTIMATE'
           : 'FREE'),
-      complimentary: !!organization.complimentary,
-      graceUntil: organization.graceUntil,
+      complimentary: !!billingFlags.complimentary,
+      graceUntil: billingFlags.graceUntil,
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !billingLimitsApply(organization)
-        ? false
-        : organization?.isTrailing,
-      allowTrial: organization?.allowTrial,
+      isTrailing: !limitsApply ? false : organization?.isTrailing,
+      allowTrial: false,
       streakSince: organization?.streakSince || null,
       publicApi:
         workspaceApiAllowed(organization) &&
@@ -309,8 +315,8 @@ export class UsersController {
 
   @Get('/subscription/tiers')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
-  async tiers() {
-    return this._paymentService.getDefaultProvider('web').getPackages();
+  async tiers(@Query('currency') currency?: string) {
+    return this._paymentService.getDefaultProvider('web').getPackages(currency);
   }
 
   @Post('/join-org')

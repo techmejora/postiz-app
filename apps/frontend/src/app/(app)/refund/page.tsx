@@ -1,16 +1,22 @@
-import { LegalPage } from '@gitroom/frontend/components/legal/legal.page';
+import { LegalPage, BUSINESS } from '@gitroom/frontend/components/legal/legal.page';
 
-export default function Page() {
+export default function RefundPage() {
   return (
-    <LegalPage title="Refund and cancellation">
+    <LegalPage title="Refund and Cancellation">
       <p>
-        You can cancel a Mejora Social subscription from the billing page. Cancellation stops the next renewal. Access continues until the end of the paid month.
+        Mejora Social plans are monthly. You can cancel from Billing at any
+        time. Cancellation stops the next renewal. You keep access until the
+        current paid month ends.
       </p>
       <p>
-        If a monthly charge fails, the workspace stays available for a short grace period of 3 days. If payment is still unpaid after that, access pauses until a plan is paid again.
+        Fees already charged for the current month are not refunded, except
+        where required by law or when a charge was made in error. If a payment
+        fails, we keep access for a short grace period while Razorpay retries
+        the charge.
       </p>
       <p>
-        Refund requests are reviewed by TECH MEJORA. Email thetechmejora@gmail.com or call +91 9894899550 with the workspace email and the payment date.
+        To ask about a refund or cancellation, contact {BUSINESS.name} at{' '}
+        {BUSINESS.email} or {BUSINESS.phone}.
       </p>
     </LegalPage>
   );

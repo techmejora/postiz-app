@@ -1,19 +1,26 @@
-import { LegalPage } from '@gitroom/frontend/components/legal/legal.page';
+import { LegalPage, BUSINESS } from '@gitroom/frontend/components/legal/legal.page';
 
-export default function Page() {
+export default function TermsPage() {
   return (
-    <LegalPage title="Terms of service">
+    <LegalPage title="Terms of Service">
       <p>
-        These terms cover use of Mejora Social, operated by TECH MEJORA. By creating a workspace you agree to pay the monthly plan you choose before using the product.
+        These terms govern use of Mejora Social, operated by {BUSINESS.name}. By
+        creating an account you agree to pay for a monthly plan before using the
+        product.
       </p>
       <p>
-        You are responsible for the channels you connect and the posts you schedule. Do not use the service for unlawful content or to break a social network&apos;s rules.
+        Plans are billed monthly in INR or USD. Channel limits apply to each
+        workspace. You may upgrade, downgrade, or cancel from Billing. Access
+        continues until the end of the paid period after cancellation.
       </p>
       <p>
-        Plans renew monthly until you cancel. Channel limits follow the plan on the billing page. Complimentary workspaces granted by an administrator are not charged.
+        You are responsible for the social accounts you connect and for the
+        content you schedule. We may suspend a workspace that breaks these terms
+        or the rules of a connected platform.
       </p>
       <p>
-        The software is offered under the AGPL-3.0 license. Source code is linked in the footer.
+        Mejora Social is offered under the AGPL-3.0 license. Source code is
+        available at https://github.com/techmejora/postiz-app.
       </p>
     </LegalPage>
   );

@@ -7,11 +7,28 @@ export function razorpayConfigured(env: NodeJS.ProcessEnv = process.env) {
   );
 }
 
+export function razorpayMock(env: NodeJS.ProcessEnv = process.env) {
+  return env.RAZORPAY_MOCK === 'true';
+}
+
 export type BillingFlags = {
   billingRequired?: boolean | null;
   complimentary?: boolean | null;
   graceUntil?: Date | string | null;
 };
+
+export const COMPLIMENTARY_EMAILS = [
+  'thetechmejora@gmail.com',
+  'ksnentclinic@gmail.com',
+  'toothdoctor.in@gmail.com',
+  'hospitalsrsp@gmail.com',
+] as const;
+
+export function isComplimentaryEmail(email?: string | null) {
+  return COMPLIMENTARY_EMAILS.includes(
+    (email || '').trim().toLowerCase() as (typeof COMPLIMENTARY_EMAILS)[number]
+  );
+}
 
 export function graceIsActive(
   graceUntil?: Date | string | null,
@@ -24,8 +41,18 @@ export function graceIsActive(
   return Number.isFinite(until.getTime()) && until.getTime() > now.getTime();
 }
 
-// Limits apply to billed organizations. Complimentary workspaces, and a short
-// grace window after a failed charge, keep their current access.
+function asFlags(
+  billingRequiredOrFlags?: boolean | null | BillingFlags
+): BillingFlags {
+  if (billingRequiredOrFlags && typeof billingRequiredOrFlags === 'object') {
+    return billingRequiredOrFlags;
+  }
+  return { billingRequired: !!billingRequiredOrFlags };
+}
+
+// Limits apply to billed organizations. Complimentary workspaces keep their
+// current access. A short grace window after a failed charge does not lift
+// plan limits; it only keeps the workspace signed in until the grace ends.
 export function billingLimitsApply(
   billingRequiredOrFlags?: boolean | null | BillingFlags,
   env: NodeJS.ProcessEnv = process.env
@@ -33,20 +60,25 @@ export function billingLimitsApply(
   if (!razorpayConfigured(env)) {
     return false;
   }
-  if (
-    billingRequiredOrFlags &&
-    typeof billingRequiredOrFlags === 'object'
-  ) {
-    if (billingRequiredOrFlags.complimentary) {
-      return false;
-    }
-    return !!billingRequiredOrFlags.billingRequired;
+  const flags = asFlags(billingRequiredOrFlags);
+  if (flags.complimentary) {
+    return false;
   }
-  return !!billingRequiredOrFlags;
+  return !!flags.billingRequired;
 }
 
-export function workspaceHasAccess(flags?: BillingFlags | null) {
-  if (!billingLimitsApply(flags || false)) {
+export function workspaceHasAccess(
+  flags?: (BillingFlags & { subscription?: unknown }) | null,
+  env: NodeJS.ProcessEnv = process.env
+) {
+  if (!billingLimitsApply(flags || false, env)) {
+    return true;
+  }
+  const subscription = flags?.subscription as
+    | { deletedAt?: Date | string | null }
+    | null
+    | undefined;
+  if (subscription && !subscription.deletedAt) {
     return true;
   }
   return graceIsActive(flags?.graceUntil);

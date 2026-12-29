@@ -11,10 +11,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import clsx from 'clsx';
 import { capitalize } from 'lodash';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
-import {
-  inrMonthlyPrice,
-  inrYearlyPrice,
-} from '@gitroom/nestjs-libraries/services/mejora/inr.pricing';
+import { monthlyPrice } from '@gitroom/nestjs-libraries/services/mejora/saas.pricing';
 import { FAQComponent } from '@gitroom/frontend/components/billing/faq.component';
 import { useBillingFeatures } from '@gitroom/frontend/components/billing/first.billing.component';
 import { BillingHistory } from '@gitroom/frontend/components/billing/billing.history.component';
@@ -287,7 +284,7 @@ const PlanCard: FC<{
       <div className="flex items-baseline gap-[6px]">
         <div className="text-[40px] leading-[48px] font-[600] tracking-tight">
           {currency === 'INR' ? '₹' : '$'}
-          {price}
+          {Number(price).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US')}
         </div>
         <div
           className={clsx(
@@ -437,12 +434,13 @@ export const MainBillingComponent: FC<{
 }> = (props) => {
   const { sub, planPrices } = props;
   const { isGeneral, billingCurrency } = useVariables();
-  const inr = billingCurrency === 'INR';
-  const yearlyReady =
-    inr &&
-    Array.isArray(planPrices) &&
-    planPrices.length > 0 &&
-    planPrices.every((plan) => plan.yearlyAvailable);
+  const [savedCurrency, setSavedCurrency] = useCookie(
+    'billing_currency',
+    billingCurrency
+  );
+  const currency = (savedCurrency === 'USD' ? 'USD' : 'INR') as 'INR' | 'USD';
+  const inr = currency === 'INR';
+  const yearlyReady = false;
   const { mutate } = useSWRConfig();
   const fetch = useFetch();
   const toast = useToaster();
@@ -704,16 +702,12 @@ export const MainBillingComponent: FC<{
           return;
         }
         setLoading(true);
-        const { url, portal, blocked, requiresAction, clientSecret } = await (
+        const { url, portal, blocked, requiresAction, clientSecret, pending } = await (
           await fetch('/billing/subscribe', {
             method: 'POST',
             body: JSON.stringify({
-              period:
-                yearlyReady && monthlyOrYearly === 'on'
-                  ? 'YEARLY'
-                  : inr || monthlyOrYearly !== 'on'
-                  ? 'MONTHLY'
-                  : 'YEARLY',
+              period: 'MONTHLY',
+              currency,
               utm,
               billing,
               ...(dub ? { dub } : {}),
@@ -745,6 +739,13 @@ export const MainBillingComponent: FC<{
             currency: 'USD',
           });
           window.location.href = url;
+          return;
+        }
+        if (pending) {
+          toast.show(
+            'Plan change requested. The new limits apply after Razorpay confirms the charge.'
+          );
+          setLoading(false);
           return;
         }
         if (portal) {
@@ -792,7 +793,7 @@ export const MainBillingComponent: FC<{
         }
         setLoading(false);
       },
-    [monthlyOrYearly, subscription, user, utm, paymentAction, renewal, yearlyReady, inr]
+    [monthlyOrYearly, subscription, user, utm, paymentAction, renewal, yearlyReady, inr, currency]
   );
   if (user?.isLifetime) {
     router.replace('/');
@@ -822,15 +823,12 @@ export const MainBillingComponent: FC<{
       </div>
     );
   }
-  const yearly = (!inr || yearlyReady) && monthlyOrYearly === 'on';
+  const yearly = false;
   const tiers = Object.keys(pricing);
   const currentTier = subscription?.subscriptionTier || 'FREE';
-  const plans = tiers.filter((name) => {
-    if (inr) {
-      return ['STANDARD', 'TEAM', 'PRO'].includes(name);
-    }
-    return !isGeneral || name !== 'FREE';
-  });
+  const plans = tiers.filter((name) =>
+    ['STANDARD', 'TEAM', 'PRO'].includes(name)
+  );
 
   const planAction = (name: string): PlanAction => {
     if (currentPackage === name && subscription?.cancelAt) {
@@ -903,28 +901,27 @@ export const MainBillingComponent: FC<{
         </div>
         <div className="flex p-[4px] border border-newTableBorder rounded-[8px] text-[14px] font-[500] select-none">
           <div
-            onClick={() => setMonthlyOrYearly('off')}
+            onClick={() => setSavedCurrency('INR')}
             className={clsx(
               'h-[34px] px-[16px] rounded-[6px] flex items-center justify-center mobile:flex-1',
-              !yearly ? 'bg-boxFocused text-textItemFocused' : 'cursor-pointer'
+              currency === 'INR'
+                ? 'bg-boxFocused text-textItemFocused'
+                : 'cursor-pointer'
             )}
           >
-            {t('billing_monthly', 'Monthly')}
+            INR
           </div>
-          {(!inr || yearlyReady) && (
           <div
-            onClick={() => setMonthlyOrYearly('on')}
+            onClick={() => setSavedCurrency('USD')}
             className={clsx(
-              'h-[34px] px-[16px] rounded-[6px] flex items-center justify-center gap-[8px] mobile:flex-1',
-              yearly ? 'bg-boxFocused text-textItemFocused' : 'cursor-pointer'
+              'h-[34px] px-[16px] rounded-[6px] flex items-center justify-center mobile:flex-1',
+              currency === 'USD'
+                ? 'bg-boxFocused text-textItemFocused'
+                : 'cursor-pointer'
             )}
           >
-            {t('billing_yearly', 'Yearly')}
-            <div className="bg-[#AA0FA4] text-white text-[12px] px-[6px] rounded-[4px]">
-              {t('billing_20_percent_off', '20% Off')}
-            </div>
+            USD
           </div>
-          )}
         </div>
       </div>
       {subscription?.cancelAt && isGeneral && (
@@ -959,20 +956,13 @@ export const MainBillingComponent: FC<{
               key={name}
               name={name}
               price={
-                inr
-                  ? (Array.isArray(planPrices)
-                      ? planPrices.find((tier) => tier.name === name)?.[
-                          yearly ? 'year_price' : 'month_price'
-                        ]
-                      : undefined) ??
-                    (yearly ? inrYearlyPrice(name) : inrMonthlyPrice(name))
-                  : yearly
-                  ? pricing[name].year_price
-                  : pricing[name].month_price
+                (Array.isArray(planPrices)
+                  ? planPrices.find((tier) => tier.name === name)?.month_price
+                  : undefined) ?? monthlyPrice(name, currency)
               }
-              currency={billingCurrency}
+              currency={currency}
               label={
-                inr && Array.isArray(planPrices)
+                Array.isArray(planPrices)
                   ? planPrices.find((tier) => tier.name === name)?.label
                   : undefined
               }
@@ -1032,7 +1022,7 @@ export const MainBillingComponent: FC<{
             <div className="text-[14px] text-textItemBlur">
               {t(
                 'billing_payment_method_description',
-                'Update your card, billing address and tax details in the secure billing portal'
+                'Manage your Razorpay subscription, invoices, and cancellation from this page'
               )}
             </div>
           </div>
@@ -1064,7 +1054,7 @@ export const MainBillingComponent: FC<{
               onClick={updatePayment}
               className="h-[44px] px-[16px] rounded-[8px] bg-btnSimple text-btnText text-[14px] font-[500] hover:opacity-80 transition-opacity"
             >
-              {t('billing_update_payment_method', 'Update payment method')}
+              {t('billing_update_payment_method', 'Open billing')}
             </button>
             {user?.isTrailing && !subscription?.cancelAt && (
               <button

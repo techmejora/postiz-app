@@ -98,7 +98,16 @@ export default async function AuthLayout({
             <div className="lg:hidden pt-[8px]">
               <FeatureHighlights tone="card" />
             </div>
-            <div className="text-[12px] text-textItemBlur">
+            <div className="text-[12px] text-textItemBlur flex flex-wrap gap-[8px]">
+              <a href="/pricing" className="underline">
+                Pricing
+              </a>
+              <a href="/terms" className="underline">
+                Terms
+              </a>
+              <a href="/privacy" className="underline">
+                Privacy
+              </a>
               <a
                 href="https://github.com/techmejora/postiz-app"
                 target="_blank"
