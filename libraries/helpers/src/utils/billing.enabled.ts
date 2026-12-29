@@ -51,3 +51,21 @@ export function workspaceHasAccess(flags?: BillingFlags | null) {
   }
   return graceIsActive(flags?.graceUntil);
 }
+
+// API keys and MCP need a paid or complimentary workspace. A grace window
+// only keeps access while the paid subscription row is still present.
+export function workspaceApiAllowed(
+  org?:
+    | (BillingFlags & {
+        subscription?: unknown;
+      })
+    | null
+) {
+  if (!org) {
+    return false;
+  }
+  if (!billingLimitsApply(org)) {
+    return true;
+  }
+  return !!org.subscription;
+}

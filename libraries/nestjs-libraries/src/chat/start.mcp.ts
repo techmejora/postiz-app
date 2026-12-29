@@ -16,6 +16,7 @@ import { ANALYTICS_WIDGET_URI, analyticsWidgetHtml } from '@gitroom/nestjs-libra
 import { POSTS_WIDGET_URI, postsWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { McpRelayService } from '@gitroom/nestjs-libraries/chat/mcp.relay.service';
+import { workspaceApiAllowed } from '@gitroom/helpers/utils/billing.enabled';
 const fixAcceptHeader = (req: Request) => {
   const value = 'application/json, text/event-stream';
   req.headers.accept = value;
@@ -67,9 +68,12 @@ export const startMcp = async (app: INestApplication) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
-      return authorization.organization;
+      return workspaceApiAllowed(authorization.organization)
+        ? authorization.organization
+        : null;
     }
-    return organizationService.getOrgByApiKey(token);
+    const org = await organizationService.getOrgByApiKey(token);
+    return workspaceApiAllowed(org) ? org : null;
   };
 
   // psh_ tokens: a self-hosted Mejora Social this server relays to (McpRelayService)
@@ -548,7 +552,7 @@ export const startMcp = async (app: INestApplication) => {
     // @ts-ignore
     req.auth = await organizationService.getOrgByApiKey(req.params.id);
     // @ts-ignore
-    if (!req.auth) {
+    if (!req.auth || !workspaceApiAllowed(req.auth)) {
       res.status(400).send('Invalid API Key');
       return;
     }
@@ -592,7 +596,7 @@ export const startMcp = async (app: INestApplication) => {
     // @ts-ignore
     req.auth = await organizationService.getOrgByApiKey(req.params.id);
     // @ts-ignore
-    if (!req.auth) {
+    if (!req.auth || !workspaceApiAllowed(req.auth)) {
       res.status(400).send('Invalid API Key');
       return;
     }

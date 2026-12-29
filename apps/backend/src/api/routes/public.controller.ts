@@ -172,7 +172,7 @@ export class PublicController {
     // the batch only links the posts in the dashboard, it stays out of the
     // public preview
     return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, automationId, ...p }) => ({
+      ({ childrenPost, batchId, automationId, approvalToken, ...p }) => ({
         ...p,
         ...(p.integration
           ? {

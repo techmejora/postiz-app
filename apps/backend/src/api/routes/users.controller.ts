@@ -11,7 +11,10 @@ import {
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
-import { billingLimitsApply } from '@gitroom/helpers/utils/billing.enabled';
+import {
+  billingLimitsApply,
+  workspaceApiAllowed,
+} from '@gitroom/helpers/utils/billing.enabled';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
@@ -139,14 +142,16 @@ export class UsersController {
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,
       streakSince: organization?.streakSince || null,
-      publicApi: (await this._orgService.canSeeApiKey(
-        organization.id,
-        !!user.isSuperAdmin,
-        // @ts-ignore
-        organization?.users[0]?.role
-      ))
-        ? organization?.apiKey
-        : '',
+      publicApi:
+        workspaceApiAllowed(organization) &&
+        (await this._orgService.canSeeApiKey(
+          organization.id,
+          !!user.isSuperAdmin,
+          // @ts-ignore
+          organization?.users[0]?.role
+        ))
+          ? organization?.apiKey
+          : '',
     };
   }
 
