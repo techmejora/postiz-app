@@ -34,6 +34,17 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`/auth/login-required`, nextUrl.href));
   }
 
+  // Signed-in visitors still land in the app. Signed-out visitors see the
+  // public home page.
+  if (nextUrl.pathname === '/' && authCookie) {
+    return NextResponse.redirect(
+      new URL(
+        !!process.env.IS_GENERAL ? '/launches' : `/analytics`,
+        nextUrl.href
+      )
+    );
+  }
+
   if (
     nextUrl.pathname.startsWith('/uploads/') ||
     nextUrl.pathname.startsWith('/p/') ||
@@ -44,6 +55,7 @@ export async function proxy(request: NextRequest) {
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
     nextUrl.pathname.startsWith('/oauth/authorize') ||
+    nextUrl.pathname === '/' ||
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/terms' ||
     nextUrl.pathname === '/privacy' ||
