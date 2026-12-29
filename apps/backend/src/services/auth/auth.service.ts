@@ -103,9 +103,12 @@ export class AuthService {
         if (!code) {
           throw new Error('Two-factor code required');
         }
+        await this.assertTotpAllowed(user.id);
         if (!verifyTotp(user.totpSecret, code)) {
+          await this.noteTotpFailure(user.id);
           throw new Error('Invalid two-factor code');
         }
+        await this.clearTotpFailures(user.id);
       }
 
       // Existing user logging in with a valid team invite: join the inviting
@@ -160,10 +163,39 @@ export class AuthService {
       throw new Error('Invalid two-factor session');
     }
     const user = await this._userService.getUserById(payload.id);
-    if (!user?.totpEnabled || !verifyTotp(user.totpSecret, code)) {
+    if (!user?.totpEnabled) {
       throw new Error('Invalid two-factor code');
     }
+    await this.assertTotpAllowed(user.id);
+    if (!verifyTotp(user.totpSecret, code)) {
+      await this.noteTotpFailure(user.id);
+      throw new Error('Invalid two-factor code');
+    }
+    await this.clearTotpFailures(user.id);
     return this.jwt(user);
+  }
+
+  private totpFailKey(userId: string) {
+    return `totp:fail:${userId}`;
+  }
+
+  private async assertTotpAllowed(userId: string) {
+    const count = Number((await ioRedis.get(this.totpFailKey(userId))) || 0);
+    if (count >= 5) {
+      throw new Error('Too many two-factor attempts');
+    }
+  }
+
+  private async noteTotpFailure(userId: string) {
+    const key = this.totpFailKey(userId);
+    const count = await ioRedis.incr(key);
+    if (count === 1) {
+      await ioRedis.expire(key, 600);
+    }
+  }
+
+  private async clearTotpFailures(userId: string) {
+    await ioRedis.del(this.totpFailKey(userId));
   }
 
   public getOrgFromCookie(cookie?: string) {
@@ -466,9 +498,12 @@ export class AuthService {
             ),
           };
         }
+        await this.assertTotpAllowed(checkExists.id);
         if (!verifyTotp(checkExists.totpSecret, totpCode)) {
+          await this.noteTotpFailure(checkExists.id);
           throw new Error('Invalid two-factor code');
         }
+        await this.clearTotpFailures(checkExists.id);
       }
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth

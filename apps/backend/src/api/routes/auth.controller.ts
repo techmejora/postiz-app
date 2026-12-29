@@ -139,6 +139,8 @@ export class AuthController {
     }
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 20, ttl: 600000 } })
   @Post('/login')
   async login(
     @Req() req: Request,
@@ -355,6 +357,8 @@ export class AuthController {
     );
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 20, ttl: 600000 } })
   @Post('/oauth/:provider/exists')
   async oauthExists(
     @Req() req: Request,
@@ -440,6 +444,8 @@ export class AuthController {
     });
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 10, ttl: 600000 } })
   @Post('/oauth/totp')
   async oauthTotp(
     @Req() req: Request,
