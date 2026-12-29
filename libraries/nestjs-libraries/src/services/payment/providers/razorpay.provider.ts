@@ -411,7 +411,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
 
   override async getInvoices(organizationId: string): Promise<PaymentInvoice[]> {
     const rows = await this._prisma.billingReceipt.findMany({
-      where: { organizationId },
+      where: { organizationId, amount: { gt: 0 } },
       orderBy: { createdAt: 'desc' },
       take: 50,
       select: {
@@ -431,7 +431,7 @@ export class RazorpayProvider extends PaymentProviderAbstract {
         number: row.externalId,
         tier: null,
         period: 'MONTHLY',
-        description: row.status,
+        description: 'Monthly subscription',
         amount: row.amount,
         currency: row.currency,
         created: Math.floor(row.createdAt.getTime() / 1000),
