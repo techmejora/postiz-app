@@ -65,6 +65,22 @@ export class OrganizationService {
     return this._organizationRepository.getSchedulingFlags(id);
   }
 
+  expireGrace(id: string) {
+    return this._organizationRepository.expireGrace(id);
+  }
+
+  setComplimentaryByEmail(email: string, complimentary: boolean) {
+    return this._organizationRepository
+      .findOrgIdsByEmail(email)
+      .then(async (rows) => {
+        const ids = [...new Set(rows.map((row) => row.organizationId))];
+        for (const id of ids) {
+          await this._organizationRepository.setComplimentary(id, complimentary);
+        }
+        return { updated: ids.length, complimentary };
+      });
+  }
+
   getPostsPaused(id: string) {
     return this.getSchedulingFlags(id).then((flags) => ({
       postsPaused: !!flags?.postsPaused,
@@ -184,7 +200,7 @@ export class OrganizationService {
   }
 
   private async assertSeatAvailable(org: Organization) {
-    if (!billingLimitsApply(org.billingRequired)) {
+    if (!billingLimitsApply(org)) {
       return;
     }
     const tier =
@@ -236,7 +252,7 @@ export class OrganizationService {
     const tier =
       // @ts-ignore
       org?.subscription?.subscriptionTier ||
-      (!billingLimitsApply(org.billingRequired) ? 'ULTIMATE' : 'FREE');
+      (!billingLimitsApply(org) ? 'ULTIMATE' : 'FREE');
 
     if (!pricing[tier].team_members) {
       throw new HttpException(

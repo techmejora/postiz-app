@@ -61,7 +61,11 @@ export class PublicAuthMiddleware implements NestMiddleware {
         }
       }
 
-      if (billingLimitsApply(org.billingRequired) && !org.subscription) {
+      if (
+        billingLimitsApply(org) &&
+        !org.subscription &&
+        !(org.graceUntil && new Date(org.graceUntil).getTime() > Date.now())
+      ) {
         res
           .status(HttpStatus.UNAUTHORIZED)
           .json({ msg: 'No subscription found' });

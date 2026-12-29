@@ -113,7 +113,7 @@ export class PostActivity {
 
   private async subscriptionBlocksPublishing(orgId: string) {
     const flags = await this._organizationService.getSchedulingFlags(orgId);
-    if (!billingLimitsApply(flags?.billingRequired)) {
+    if (!billingLimitsApply(flags || false)) {
       return false;
     }
     const subscription = await this._subscriptionService.getSubscription(orgId);

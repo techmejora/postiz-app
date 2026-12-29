@@ -304,11 +304,21 @@ export class RazorpayProvider extends PaymentProviderAbstract {
     });
     return rows.map((row) => ({
       id: row.id,
+      number: row.externalId,
+      tier: null,
+      period: 'MONTHLY',
+      description: row.status,
       amount: row.amount,
       currency: row.currency,
-      status: row.status,
-      created: row.createdAt,
-      receipt: row.externalId,
+      created: Math.floor(row.createdAt.getTime() / 1000),
+      periodEnd: Math.floor(row.createdAt.getTime() / 1000),
+      status: row.status.includes('failed')
+        ? ('failed' as const)
+        : row.status.includes('charged') || row.status.includes('activated')
+        ? ('paid' as const)
+        : ('pending' as const),
+      downloadUrl: null,
+      viewUrl: null,
     }));
   }
 

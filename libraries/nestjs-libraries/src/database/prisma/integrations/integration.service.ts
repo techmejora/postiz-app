@@ -574,7 +574,7 @@ export class IntegrationService {
     ).filter((f) => !f.disabled);
     const flags = await this._organizationRepository.getSchedulingFlags(org);
     if (
-      billingLimitsApply(flags?.billingRequired) &&
+      billingLimitsApply(flags || false) &&
       integrations.length >= totalChannels
     ) {
       throw new Error('You have reached the maximum number of channels');

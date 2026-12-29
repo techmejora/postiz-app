@@ -17,20 +17,15 @@ import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.
 import { XPixelComponent } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { LinkedInPixelComponent } from '@gitroom/frontend/components/layout/linkedin.pixel.component';
 import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
-import { cookies } from 'next/headers';
 import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
-import {
-  cookieName,
-  fallbackLng,
-} from '@gitroom/react/translation/i18n.config';
+import { fallbackLng } from '@gitroom/react/translation/i18n.config';
 import { HtmlComponent } from '@gitroom/frontend/components/layout/html.component';
 import Script from 'next/script';
 import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.dir.client';
 import { razorpayConfigured } from '@gitroom/helpers/utils/billing.enabled';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const cookieStore = await cookies();
-  const language = cookieStore.get(cookieName)?.value || fallbackLng;
+  const language = fallbackLng;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;

@@ -1,9 +1,12 @@
 import {
+  Body,
   Controller,
   Get,
   HttpException,
+  Post,
   Query,
 } from '@nestjs/common';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { User } from '@prisma/client';
 import { ApiTags } from '@nestjs/swagger';
@@ -16,7 +19,8 @@ import dayjs from 'dayjs';
 export class AdminController {
   constructor(
     private _errorsService: ErrorsService,
-    private _adminStatsService: AdminStatsService
+    private _adminStatsService: AdminStatsService,
+    private _organizationService: OrganizationService
   ) {}
 
   private assertSuperAdmin(user: User) {
@@ -67,5 +71,20 @@ export class AdminController {
       to: toDate.endOf('day').toDate(),
       unknownOnly: unknownOnly === 'true' || unknownOnly === '1',
     });
+  }
+
+  @Post('/complimentary')
+  async setComplimentary(
+    @GetUserFromRequest() user: User,
+    @Body() body: { email?: string; complimentary?: boolean }
+  ) {
+    this.assertSuperAdmin(user);
+    if (!body?.email) {
+      throw new HttpException('Email is required', 400);
+    }
+    return this._organizationService.setComplimentaryByEmail(
+      body.email,
+      body.complimentary !== false
+    );
   }
 }

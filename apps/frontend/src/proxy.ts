@@ -51,7 +51,12 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/review-ask/') ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
-    nextUrl.pathname.startsWith('/oauth/authorize')
+    nextUrl.pathname.startsWith('/oauth/authorize') ||
+    nextUrl.pathname.startsWith('/pricing') ||
+    nextUrl.pathname.startsWith('/terms') ||
+    nextUrl.pathname.startsWith('/privacy') ||
+    nextUrl.pathname.startsWith('/refund') ||
+    nextUrl.pathname.startsWith('/contact')
   ) {
     return topResponse;
   }

@@ -403,7 +403,7 @@ export class AutomationService {
     const org = await this._organizationService.getOrgByIdWithSubscription(
       orgId
     );
-    const open = !billingLimitsApply(org?.billingRequired);
+    const open = !billingLimitsApply(org || false);
     const tier =
       org?.subscription?.subscriptionTier || (open ? 'ULTIMATE' : 'FREE');
     return {

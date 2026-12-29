@@ -232,7 +232,7 @@ export class NoAuthIntegrationsController {
     }
 
     if (
-      billingLimitsApply(org.billingRequired) &&
+      billingLimitsApply(org) &&
       org.isTrailing &&
       (await this._integrationService.checkPreviousConnections(
         org.id,

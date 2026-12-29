@@ -106,7 +106,7 @@ describe('razorpay', () => {
       RAZORPAY_PLAN_PRO_MONTHLY: 'plan_pro',
     } as NodeJS.ProcessEnv;
     assert.equal(inrMonthlyPrice('PRO', env), 5100);
-    assert.equal(inrMonthlyPrice('STANDARD', env), 799);
+    assert.equal(inrMonthlyPrice('STANDARD', env), 499);
     assert.equal(inrYearlyPrice('STANDARD', env), 6420);
     assert.equal(inrYearlyPrice('PRO', env), 28140);
     assert.equal(razorpayPlanId('PRO', 'MONTHLY', env), 'plan_pro');
@@ -148,6 +148,10 @@ describe('razorpay', () => {
     process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec';
     assert.equal(billingLimitsApply(false), false);
     assert.equal(billingLimitsApply(true), true);
+    assert.equal(
+      billingLimitsApply({ billingRequired: true, complimentary: true }),
+      false
+    );
     const secret = 'JBSWY3DPEHPK3PXP';
     const code = totpCode(secret, 1_700_000_000_000);
     assert.equal(verifyTotp(secret, code, 1_700_000_000_000), true);

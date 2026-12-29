@@ -16,7 +16,8 @@ export class OrganizationRepository {
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
     private _user: PrismaRepository<'user'>,
-    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
+    private _subscription: PrismaRepository<'subscription'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -292,7 +293,52 @@ export class OrganizationRepository {
   getSchedulingFlags(id: string) {
     return this._organization.model.organization.findUnique({
       where: { id },
-      select: { id: true, postsPaused: true, billingRequired: true },
+      select: {
+        id: true,
+        postsPaused: true,
+        billingRequired: true,
+        complimentary: true,
+        graceUntil: true,
+      },
+    });
+  }
+
+  async expireGrace(id: string) {
+    const org = await this._organization.model.organization.findUnique({
+      where: { id },
+      select: { complimentary: true, graceUntil: true },
+    });
+    if (
+      !org ||
+      org.complimentary ||
+      !org.graceUntil ||
+      org.graceUntil.getTime() > Date.now()
+    ) {
+      return;
+    }
+    await this._subscription.model.subscription.updateMany({
+      where: { organizationId: id, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    await this._organization.model.organization.update({
+      where: { id },
+      data: { graceUntil: null },
+      select: { id: true },
+    });
+  }
+
+  setComplimentary(id: string, complimentary: boolean) {
+    return this._organization.model.organization.update({
+      where: { id },
+      data: { complimentary },
+      select: { id: true, complimentary: true },
+    });
+  }
+
+  findOrgIdsByEmail(email: string) {
+    return this._userOrg.model.userOrganization.findMany({
+      where: { user: { email: { equals: email, mode: 'insensitive' } } },
+      select: { organizationId: true },
     });
   }
 
@@ -466,11 +512,12 @@ export class OrganizationRepository {
         select: {
           subscription: true,
           billingRequired: true,
+          complimentary: true,
         },
       });
 
     if (
-      billingLimitsApply(checkForSubscription?.billingRequired) &&
+      billingLimitsApply(checkForSubscription || false) &&
       checkForSubscription?.subscription?.subscriptionTier ===
         SubscriptionTier.STANDARD
     ) {
@@ -510,8 +557,9 @@ export class OrganizationRepository {
         name: body.company,
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
         billingRequired: razorpayConfigured(),
-        allowTrial: true,
-        isTrailing: true,
+        complimentary: false,
+        allowTrial: false,
+        isTrailing: false,
         users: {
           create: {
             role: Role.SUPERADMIN,

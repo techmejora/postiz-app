@@ -25,7 +25,7 @@ export class PermissionsService {
     const subscription =
       await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
     const flags = await this._organizationRepository.getSchedulingFlags(orgId);
-    const open = !billingLimitsApply(flags?.billingRequired);
+    const open = !billingLimitsApply(flags || false);
 
     const tier =
       subscription?.subscriptionTier ||
@@ -45,7 +45,7 @@ export class PermissionsService {
   // below; undefined when there is no limit
   async channelsLeft(orgId: string) {
     const flags = await this._organizationRepository.getSchedulingFlags(orgId);
-    if (!billingLimitsApply(flags?.billingRequired)) {
+    if (!billingLimitsApply(flags || false)) {
       return undefined;
     }
     const { subscription, options } = await this.getPackageOptions(orgId);
@@ -73,7 +73,7 @@ export class PermissionsService {
     const flags = await this._organizationRepository.getSchedulingFlags(orgId);
     if (
       requestedPermission.length === 0 ||
-      !billingLimitsApply(flags?.billingRequired)
+      !billingLimitsApply(flags || false)
     ) {
       for (const [action, section] of requestedPermission) {
         if (section === Sections.ADMIN && !isAdmin) {

@@ -96,6 +96,14 @@ export class UsersController {
       throw new HttpForbiddenException();
     }
 
+    await this._orgService.expireGrace(organization.id);
+    const refreshed = await this._orgService.getOrgByIdWithSubscription(
+      organization.id
+    );
+    if (refreshed) {
+      organization = Object.assign(organization, refreshed);
+    }
+
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
     const { password, totpSecret, ...safeUser } = user;
@@ -104,21 +112,27 @@ export class UsersController {
       totpEnabled: !!user.totpEnabled,
       orgId: organization.id,
       orgName: organization.name,
-      totalChannels: !billingLimitsApply(organization.billingRequired)
+      totalChannels: !billingLimitsApply(organization)
         ? 10000
         : // @ts-ignore
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!billingLimitsApply(organization.billingRequired) ? 'ULTIMATE' : 'FREE'),
+        (!billingLimitsApply(organization) ||
+        (organization.graceUntil &&
+          new Date(organization.graceUntil).getTime() > Date.now())
+          ? 'ULTIMATE'
+          : 'FREE'),
+      complimentary: !!organization.complimentary,
+      graceUntil: organization.graceUntil,
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
       isLifetime: !!organization?.subscription?.isLifetime,
       admin: !!user.isSuperAdmin,
       impersonate: !!impersonate,
-      isTrailing: !billingLimitsApply(organization.billingRequired)
+      isTrailing: !billingLimitsApply(organization)
         ? false
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,

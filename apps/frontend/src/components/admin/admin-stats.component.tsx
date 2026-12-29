@@ -141,6 +141,8 @@ export const AdminStatsComponent: FC = () => {
     setToInput(next.to);
     setRange(next);
   }, []);
+  const [grantEmail, setGrantEmail] = useState('');
+  const [grantMessage, setGrantMessage] = useState('');
 
   if (!user?.isSuperAdmin) {
     return (
@@ -160,6 +162,37 @@ export const AdminStatsComponent: FC = () => {
             {new Date(data.to).toLocaleDateString()}
           </div>
         )}
+      </div>
+
+      <div className="ms-card p-[16px] flex flex-col gap-[8px]">
+        <div className="text-[16px] font-[700]">Complimentary access</div>
+        <div className="flex gap-[8px] flex-wrap">
+          <input
+            value={grantEmail}
+            onChange={(event) => setGrantEmail(event.target.value)}
+            placeholder="Account email"
+            className="h-[40px] px-[12px] rounded-[12px] border border-newTableBorder bg-newBgColor"
+          />
+          <button
+            type="button"
+            className="h-[40px] px-[14px] rounded-[12px] bg-btnPrimary text-white text-[14px] font-[600]"
+            onClick={async () => {
+              const response = await fetch('/admin/complimentary', {
+                method: 'POST',
+                body: JSON.stringify({ email: grantEmail, complimentary: true }),
+              });
+              const body = await response.json().catch(() => ({}));
+              setGrantMessage(
+                response.ok
+                  ? `Updated ${body.updated || 0} workspace(s)`
+                  : 'Could not grant complimentary access'
+              );
+            }}
+          >
+            Grant access
+          </button>
+        </div>
+        {grantMessage && <div className="text-[13px] text-textItemBlur">{grantMessage}</div>}
       </div>
 
       <div className="flex flex-wrap gap-[8px]">
