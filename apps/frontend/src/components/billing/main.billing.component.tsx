@@ -702,7 +702,7 @@ export const MainBillingComponent: FC<{
           return;
         }
         setLoading(true);
-        const { url, portal, blocked, requiresAction, clientSecret } = await (
+        const { url, portal, blocked, requiresAction, clientSecret, pending } = await (
           await fetch('/billing/subscribe', {
             method: 'POST',
             body: JSON.stringify({
@@ -739,6 +739,13 @@ export const MainBillingComponent: FC<{
             currency: 'USD',
           });
           window.location.href = url;
+          return;
+        }
+        if (pending) {
+          toast.show(
+            'Plan change requested. The new limits apply after Razorpay confirms the charge.'
+          );
+          setLoading(false);
           return;
         }
         if (portal) {

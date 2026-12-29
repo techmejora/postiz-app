@@ -74,8 +74,30 @@ export function workspaceHasAccess(
   if (!billingLimitsApply(flags || false, env)) {
     return true;
   }
-  if (flags?.subscription) {
+  const subscription = flags?.subscription as
+    | { deletedAt?: Date | string | null }
+    | null
+    | undefined;
+  if (subscription && !subscription.deletedAt) {
     return true;
   }
   return graceIsActive(flags?.graceUntil);
+}
+
+// API keys and MCP need a paid or complimentary workspace. A grace window
+// only keeps access while the paid subscription row is still present.
+export function workspaceApiAllowed(
+  org?:
+    | (BillingFlags & {
+        subscription?: { deletedAt?: Date | string | null } | null;
+      })
+    | null
+) {
+  if (!org) {
+    return false;
+  }
+  if (!billingLimitsApply(org)) {
+    return true;
+  }
+  return !!org.subscription && !org.subscription.deletedAt;
 }

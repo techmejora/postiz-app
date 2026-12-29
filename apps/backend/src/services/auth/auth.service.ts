@@ -103,9 +103,12 @@ export class AuthService {
         if (!code) {
           throw new Error('Two-factor code required');
         }
+        await this.assertTotpAllowed(user.id);
         if (!verifyTotp(user.totpSecret, code)) {
+          await this.noteTotpFailure(user.id);
           throw new Error('Invalid two-factor code');
         }
+        await this.clearTotpFailures(user.id);
       }
 
       // Existing user logging in with a valid team invite: join the inviting
@@ -150,6 +153,49 @@ export class AuthService {
           )
         : false;
     return { addedOrg, jwt: await this.jwt(user) };
+  }
+
+  async finishOauthTotp(pending: string, code: string) {
+    const payload = AuthChecker.verifyJWT(pending) as
+      | { id?: string; type?: string }
+      | null;
+    if (!payload?.id || payload.type !== 'totp') {
+      throw new Error('Invalid two-factor session');
+    }
+    const user = await this._userService.getUserById(payload.id);
+    if (!user?.totpEnabled) {
+      throw new Error('Invalid two-factor code');
+    }
+    await this.assertTotpAllowed(user.id);
+    if (!verifyTotp(user.totpSecret, code)) {
+      await this.noteTotpFailure(user.id);
+      throw new Error('Invalid two-factor code');
+    }
+    await this.clearTotpFailures(user.id);
+    return this.jwt(user);
+  }
+
+  private totpFailKey(userId: string) {
+    return `totp:fail:${userId}`;
+  }
+
+  private async assertTotpAllowed(userId: string) {
+    const count = Number((await ioRedis.get(this.totpFailKey(userId))) || 0);
+    if (count >= 5) {
+      throw new Error('Too many two-factor attempts');
+    }
+  }
+
+  private async noteTotpFailure(userId: string) {
+    const key = this.totpFailKey(userId);
+    const count = await ioRedis.incr(key);
+    if (count === 1) {
+      await ioRedis.expire(key, 600);
+    }
+  }
+
+  private async clearTotpFailures(userId: string) {
+    await ioRedis.del(this.totpFailKey(userId));
   }
 
   public getOrgFromCookie(cookie?: string) {
@@ -418,7 +464,8 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
+    totpCode?: string
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -441,6 +488,23 @@ export class AuthService {
       provider as Provider
     );
     if (checkExists) {
+      if (checkExists.totpEnabled) {
+        if (!totpCode) {
+          return {
+            totpRequired: true,
+            pending: AuthChecker.signJWT(
+              { id: checkExists.id, type: 'totp' },
+              { expiresIn: '10m' }
+            ),
+          };
+        }
+        await this.assertTotpAllowed(checkExists.id);
+        if (!verifyTotp(checkExists.totpSecret, totpCode)) {
+          await this.noteTotpFailure(checkExists.id);
+          throw new Error('Invalid two-factor code');
+        }
+        await this.clearTotpFailures(checkExists.id);
+      }
       // Existing user signing in via OAuth while holding a valid team invite.
       // This path bypasses routeAuth, so join the inviting org here too (OAuth
       // accounts are always activated, so there is no activation gate to clear).

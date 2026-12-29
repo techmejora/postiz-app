@@ -63,6 +63,7 @@ import { TimingController } from '@gitroom/backend/api/routes/timing.controller'
 import { InboxController } from '@gitroom/backend/api/routes/inbox.controller';
 import { LibraryController } from '@gitroom/backend/api/routes/library.controller';
 import { RazorpayProvider } from '@gitroom/nestjs-libraries/services/payment/providers/razorpay.provider';
+import { SaasController } from '@gitroom/backend/api/routes/saas.controller';
 
 const authenticatedController = [
   UsersController,
@@ -107,6 +108,7 @@ const authenticatedController = [
         StripeController,
         AuthController,
         PublicController,
+        SaasController,
         MonitorController,
         EnterpriseController,
         NoAuthIntegrationsController,

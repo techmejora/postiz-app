@@ -344,6 +344,10 @@ export class UsersService {
   }
 
   async beginTotp(userId: string, email: string) {
+    const current = await this._usersRepository.getTotp(userId);
+    if (current?.totpEnabled) {
+      return null;
+    }
     const secret = generateTotpSecret();
     await this._usersRepository.setTotpSecret(userId, secret);
     return { otpauth: otpauthUrl(secret, email), secret };

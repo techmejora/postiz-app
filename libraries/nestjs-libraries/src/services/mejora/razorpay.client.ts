@@ -78,6 +78,8 @@ export async function updateRazorpaySubscription(input: {
   keySecret: string;
   subscriptionId: string;
   planId: string;
+  tier?: string;
+  currency?: 'INR' | 'USD';
   fetchImpl: typeof fetch;
 }) {
   const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString(
@@ -95,6 +97,10 @@ export async function updateRazorpaySubscription(input: {
         plan_id: input.planId,
         schedule_change_at: 'now',
         customer_notify: 1,
+        notes: {
+          ...(input.tier ? { tier: input.tier } : {}),
+          ...(input.currency ? { currency: input.currency } : {}),
+        },
       }),
     }
   );

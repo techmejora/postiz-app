@@ -16,7 +16,8 @@ export class OrganizationRepository {
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
     private _user: PrismaRepository<'user'>,
-    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
+    private _subscription: PrismaRepository<'subscription'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -70,6 +71,7 @@ export class OrganizationRepository {
             subscriptionTier: true,
             totalChannels: true,
             isLifetime: true,
+            deletedAt: true,
           },
         },
       },
@@ -283,6 +285,7 @@ export class OrganizationRepository {
             totalChannels: true,
             isLifetime: true,
             createdAt: true,
+            deletedAt: true,
           },
         },
       },
@@ -302,11 +305,27 @@ export class OrganizationRepository {
     });
   }
 
-  setPostsPaused(id: string, postsPaused: boolean) {
-    return this._organization.model.organization.update({
+  async expireGrace(id: string) {
+    const org = await this._organization.model.organization.findUnique({
       where: { id },
-      data: { postsPaused },
-      select: { id: true, postsPaused: true },
+      select: { complimentary: true, graceUntil: true },
+    });
+    if (
+      !org ||
+      org.complimentary ||
+      !org.graceUntil ||
+      org.graceUntil.getTime() > Date.now()
+    ) {
+      return;
+    }
+    await this._subscription.model.subscription.updateMany({
+      where: { organizationId: id, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    await this._organization.model.organization.update({
+      where: { id },
+      data: { graceUntil: null },
+      select: { id: true },
     });
   }
 
@@ -315,6 +334,21 @@ export class OrganizationRepository {
       where: { id },
       data: { complimentary },
       select: { id: true, complimentary: true },
+    });
+  }
+
+  findOrgIdsByEmail(email: string) {
+    return this._userOrg.model.userOrganization.findMany({
+      where: { user: { email: { equals: email, mode: 'insensitive' } } },
+      select: { organizationId: true },
+    });
+  }
+
+  setPostsPaused(id: string, postsPaused: boolean) {
+    return this._organization.model.organization.update({
+      where: { id },
+      data: { postsPaused },
+      select: { id: true, postsPaused: true },
     });
   }
 
@@ -338,6 +372,7 @@ export class OrganizationRepository {
             totalChannels: true,
             isLifetime: true,
             createdAt: true,
+            deletedAt: true,
           },
         },
       },
@@ -526,6 +561,7 @@ export class OrganizationRepository {
         name: body.company,
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
         billingRequired: razorpayConfigured(),
+        complimentary: false,
         allowTrial: false,
         isTrailing: false,
         users: {

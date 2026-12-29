@@ -69,6 +69,22 @@ export class OrganizationService {
     return this._organizationRepository.setComplimentary(id, complimentary);
   }
 
+  expireGrace(id: string) {
+    return this._organizationRepository.expireGrace(id);
+  }
+
+  setComplimentaryByEmail(email: string, complimentary: boolean) {
+    return this._organizationRepository
+      .findOrgIdsByEmail(email)
+      .then(async (rows) => {
+        const ids = [...new Set(rows.map((row) => row.organizationId))];
+        for (const id of ids) {
+          await this._organizationRepository.setComplimentary(id, complimentary);
+        }
+        return { updated: ids.length, complimentary };
+      });
+  }
+
   getPostsPaused(id: string) {
     return this.getSchedulingFlags(id).then((flags) => ({
       postsPaused: !!flags?.postsPaused,

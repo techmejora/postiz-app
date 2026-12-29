@@ -139,6 +139,8 @@ export class AuthController {
     }
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 20, ttl: 600000 } })
   @Post('/login')
   async login(
     @Req() req: Request,
@@ -355,12 +357,15 @@ export class AuthController {
     );
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 20, ttl: 600000 } })
   @Post('/oauth/:provider/exists')
   async oauthExists(
     @Req() req: Request,
     @Body('code') code: string,
     @Body('redirect_uri') redirect_uri: string,
     @Body('state') state: string,
+    @Body('totpCode') totpCode: string,
     @Param('provider') provider: string,
     @Res({ passthrough: false }) response: Response
   ) {
@@ -376,17 +381,23 @@ export class AuthController {
       req?.cookies?.org
     );
 
-    const { jwt, token, addedOrg } = await this._authService.checkExists(
-      provider,
-      code,
-      redirect_uri,
-      state,
-      req?.cookies?.oauth_state,
-      getOrgFromCookie
-    );
+    const { jwt, token, addedOrg, totpRequired, pending } =
+      await this._authService.checkExists(
+        provider,
+        code,
+        redirect_uri,
+        state,
+        req?.cookies?.oauth_state,
+        getOrgFromCookie,
+        totpCode
+      );
 
     if (token) {
       return response.json({ token });
+    }
+
+    if (totpRequired) {
+      return response.json({ totpRequired: true, pending });
     }
 
     response.cookie('auth', jwt, {
@@ -431,5 +442,40 @@ export class AuthController {
     response.status(200).json({
       login: true,
     });
+  }
+
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 10, ttl: 600000 } })
+  @Post('/oauth/totp')
+  async oauthTotp(
+    @Req() req: Request,
+    @Body('pending') pending: string,
+    @Body('code') code: string,
+    @Res({ passthrough: false }) response: Response
+  ) {
+    if (!req.headers['content-type']?.includes('application/json')) {
+      return response.status(400).send('Invalid request');
+    }
+    try {
+      const jwt = await this._authService.finishOauthTotp(pending, code);
+      response.cookie('auth', jwt, {
+        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: 'none',
+            }
+          : {}),
+        expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+      });
+      if (process.env.NOT_SECURED) {
+        response.header('auth', jwt);
+      }
+      response.header('reload', 'true');
+      response.status(200).json({ login: true });
+    } catch (e: any) {
+      response.status(400).type('text/plain').send(e.message);
+    }
   }
 }

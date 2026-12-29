@@ -13,7 +13,7 @@ import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
 import {
   billingLimitsApply,
-  isComplimentaryEmail,
+  workspaceApiAllowed,
 } from '@gitroom/helpers/utils/billing.enabled';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
@@ -99,16 +99,15 @@ export class UsersController {
       throw new HttpForbiddenException();
     }
 
-    const impersonate = req.cookies.impersonate || req.headers.impersonate;
-    if (
-      isComplimentaryEmail(user.email) &&
-      // @ts-ignore
-      !organization.complimentary
-    ) {
-      await this._orgService.setComplimentary(organization.id, true);
-      // @ts-ignore
-      organization.complimentary = true;
+    await this._orgService.expireGrace(organization.id);
+    const refreshed = await this._orgService.getOrgByIdWithSubscription(
+      organization.id
+    );
+    if (refreshed) {
+      organization = Object.assign(organization, refreshed);
     }
+
+    const impersonate = req.cookies.impersonate || req.headers.impersonate;
     const billingFlags = {
       billingRequired: organization.billingRequired,
       // @ts-ignore
@@ -130,8 +129,20 @@ export class UsersController {
           organization?.subscription?.totalChannels || pricing.FREE.channel,
       tier:
         // @ts-ignore
-        organization?.subscription?.subscriptionTier ||
-        (!limitsApply ? 'ULTIMATE' : 'FREE'),
+        (!organization?.subscription?.deletedAt &&
+          // @ts-ignore
+          organization?.subscription?.subscriptionTier) ||
+        (!limitsApply ||
+        // @ts-ignore
+        (organization?.subscription &&
+          // @ts-ignore
+          !organization.subscription.deletedAt &&
+          organization.graceUntil &&
+          new Date(organization.graceUntil).getTime() > Date.now())
+          ? 'ULTIMATE'
+          : 'FREE'),
+      complimentary: !!billingFlags.complimentary,
+      graceUntil: billingFlags.graceUntil,
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
@@ -140,16 +151,17 @@ export class UsersController {
       impersonate: !!impersonate,
       isTrailing: !limitsApply ? false : organization?.isTrailing,
       allowTrial: false,
-      complimentary: !!billingFlags.complimentary,
       streakSince: organization?.streakSince || null,
-      publicApi: (await this._orgService.canSeeApiKey(
-        organization.id,
-        !!user.isSuperAdmin,
-        // @ts-ignore
-        organization?.users[0]?.role
-      ))
-        ? organization?.apiKey
-        : '',
+      publicApi:
+        workspaceApiAllowed(organization) &&
+        (await this._orgService.canSeeApiKey(
+          organization.id,
+          !!user.isSuperAdmin,
+          // @ts-ignore
+          organization?.users[0]?.role
+        ))
+          ? organization?.apiKey
+          : '',
     };
   }
 
@@ -494,8 +506,15 @@ export class UsersController {
   }
 
   @Post('/2fa/setup')
-  setupTotp(@GetUserFromRequest() user: User) {
-    return this._userService.beginTotp(user.id, user.email);
+  async setupTotp(@GetUserFromRequest() user: User) {
+    const setup = await this._userService.beginTotp(user.id, user.email);
+    if (!setup) {
+      throw new HttpException(
+        'Disable two-factor authentication with a current code before setting it up again',
+        400
+      );
+    }
+    return setup;
   }
 
   @Post('/2fa/enable')

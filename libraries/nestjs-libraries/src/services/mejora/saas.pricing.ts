@@ -85,6 +85,10 @@ export function currencyForCountry(country?: string | null): BillingCurrency {
   return (country || '').toUpperCase() === 'IN' ? 'INR' : 'USD';
 }
 
+export function razorpayMockEnabled(env: NodeJS.ProcessEnv = process.env) {
+  return env.RAZORPAY_MOCK === 'true';
+}
+
 export function monthlyPrice(
   tier: string,
   currency: BillingCurrency,
@@ -109,6 +113,24 @@ export function monthlyPlanId(
   }
   const value = env[currency === 'USD' ? USD_PLAN_ENV[tier] : INR_PLAN_ENV[tier]];
   return value || undefined;
+}
+
+export function tierFromPlanId(
+  planId?: string | null,
+  env: NodeJS.ProcessEnv = process.env
+) {
+  if (!planId) {
+    return undefined;
+  }
+  for (const tier of INR_CHECKOUT_TIERS) {
+    if (
+      monthlyPlanId(tier, 'INR', env) === planId ||
+      monthlyPlanId(tier, 'USD', env) === planId
+    ) {
+      return tier;
+    }
+  }
+  return undefined;
 }
 
 export function publicPlans(

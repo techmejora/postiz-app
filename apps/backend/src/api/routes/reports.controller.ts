@@ -15,11 +15,20 @@ import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { ReportService } from '@gitroom/nestjs-libraries/database/prisma/reports/report.service';
 import { ReportScheduleDto } from '@gitroom/nestjs-libraries/dtos/reports/report.schedule.dto';
+import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
+import {
+  AuthorizationActions,
+  Sections,
+} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 
 @ApiTags('Reports')
 @Controller('/reports')
 export class ReportsController {
-  constructor(private _reportService: ReportService) {}
+  constructor(
+    private _reportService: ReportService,
+    private _organizationService: OrganizationService
+  ) {}
 
   @Get('/export')
   @Header('Cache-Control', 'no-store')
@@ -59,14 +68,27 @@ export class ReportsController {
   }
 
   @Post('/schedules')
-  createSchedule(
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async createSchedule(
     @GetOrgFromRequest() org: Organization,
     @Body() body: ReportScheduleDto
   ) {
+    const team = await this._organizationService.getTeam(org.id);
+    const allowed = (team?.users || []).some(
+      (member) =>
+        member.user.email.toLowerCase() === body.email.trim().toLowerCase()
+    );
+    if (!allowed) {
+      throw new HttpException(
+        'Report emails can only be sent to a member of this workspace',
+        400
+      );
+    }
     return this._reportService.createSchedule(org.id, body);
   }
 
   @Delete('/schedules/:id')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async removeSchedule(
     @GetOrgFromRequest() org: Organization,
     @Param('id') id: string

@@ -10,7 +10,11 @@ import {
 } from '@gitroom/backend/services/auth/permissions/permissions.ability';
 import { Organization } from '@prisma/client';
 import { Request } from 'express';
-import { SubscriptionException } from './permission.exception.class';
+import {
+  AuthorizationActions,
+  Sections,
+  SubscriptionException,
+} from './permission.exception.class';
 
 @Injectable()
 export class PoliciesGuard implements CanActivate {
@@ -21,6 +25,27 @@ export class PoliciesGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
+    const policyHandlers =
+      this._reflector.get<AbilityPolicy[]>(
+        CHECK_POLICIES_KEY,
+        context.getHandler()
+      ) || [];
+
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    // @ts-expect-error
+    const { org }: { org: Organization } = request;
+
+    if (
+      org?.id &&
+      (await this._authorizationService.workspaceIsUnpaid(org.id)) &&
+      !this.unpaidPathAllowed(request.path)
+    ) {
+      throw new SubscriptionException({
+        section: Sections.POSTS_PER_MONTH,
+        action: AuthorizationActions.Create,
+      });
+    }
+
     if (
       // the sign-in routes by their first segment: a route parameter (a
       // thread id like "auth-x") must not skip the policies of its route
@@ -31,19 +56,9 @@ export class PoliciesGuard implements CanActivate {
       return true;
     }
 
-    const policyHandlers =
-      this._reflector.get<AbilityPolicy[]>(
-        CHECK_POLICIES_KEY,
-        context.getHandler()
-      ) || [];
-
     if (!policyHandlers || !policyHandlers.length) {
       return true;
     }
-
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-expect-error
-    const { org }: { org: Organization } = request;
 
     const refreshChannelId = typeof request.query?.refresh === 'string' ? request.query.refresh : undefined;
 
@@ -62,6 +77,14 @@ export class PoliciesGuard implements CanActivate {
     }
 
     return true;
+  }
+
+  private unpaidPathAllowed(path: string) {
+    return (
+      path === '/user/self' ||
+      path.startsWith('/billing') ||
+      path.startsWith('/auth/')
+    );
   }
 
   private execPolicyHandler(handler: AbilityPolicy, ability: AppAbility) {

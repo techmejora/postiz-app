@@ -23,6 +23,7 @@ import {
   currencyForCountry,
   monthlyPrice,
   publicPlans,
+  tierFromPlanId,
 } from './saas.pricing.ts';
 
 describe('best time', () => {
@@ -116,6 +117,8 @@ describe('razorpay', () => {
     } as NodeJS.ProcessEnv;
     assert.equal(inrMonthlyPrice('PRO', env), 5100);
     assert.equal(inrMonthlyPrice('STANDARD', env), 499);
+    assert.equal(inrMonthlyPrice('TEAM', env), 999);
+    assert.equal(inrMonthlyPrice('PRO', {} as NodeJS.ProcessEnv), 1999);
     assert.equal(inrYearlyPrice('STANDARD', env), 6420);
     assert.equal(inrYearlyPrice('PRO', env), 28140);
     assert.equal(monthlyPrice('STANDARD', 'INR'), 499);
@@ -124,6 +127,12 @@ describe('razorpay', () => {
     assert.equal(currencyForCountry('IN'), 'INR');
     assert.equal(currencyForCountry('US'), 'USD');
     assert.equal(publicPlans('USD')[0].channels, 7);
+    assert.equal(
+      tierFromPlanId('plan_team_usd', {
+        RAZORPAY_PLAN_TEAM_MONTHLY_USD: 'plan_team_usd',
+      } as NodeJS.ProcessEnv),
+      'TEAM'
+    );
     assert.equal(razorpayPlanId('PRO', 'MONTHLY', env), 'plan_pro');
     assert.equal(razorpayPlanId('PRO', 'YEARLY', env), undefined);
 

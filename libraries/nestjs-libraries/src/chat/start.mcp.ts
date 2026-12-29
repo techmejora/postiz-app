@@ -16,6 +16,7 @@ import { ANALYTICS_WIDGET_URI, analyticsWidgetHtml } from '@gitroom/nestjs-libra
 import { POSTS_WIDGET_URI, postsWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { McpRelayService } from '@gitroom/nestjs-libraries/chat/mcp.relay.service';
+import { workspaceApiAllowed } from '@gitroom/helpers/utils/billing.enabled';
 const fixAcceptHeader = (req: Request) => {
   const value = 'application/json, text/event-stream';
   req.headers.accept = value;
@@ -67,9 +68,19 @@ export const startMcp = async (app: INestApplication) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
-      return authorization.organization;
+      await organizationService.expireGrace(authorization.organization.id);
+      const refreshed = await organizationService.getOrgByIdWithSubscription(
+        authorization.organization.id
+      );
+      const org = refreshed || authorization.organization;
+      return workspaceApiAllowed(org) ? org : null;
     }
-    return organizationService.getOrgByApiKey(token);
+    const org = await organizationService.getOrgByApiKey(token);
+    if (!org) return null;
+    await organizationService.expireGrace(org.id);
+    const refreshed = await organizationService.getOrgByIdWithSubscription(org.id);
+    const current = refreshed || org;
+    return workspaceApiAllowed(current) ? current : null;
   };
 
   // psh_ tokens: a self-hosted Mejora Social this server relays to (McpRelayService)
@@ -546,7 +557,7 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await resolveAuth(req.params.id);
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');
@@ -590,7 +601,7 @@ export const startMcp = async (app: INestApplication) => {
     }
 
     // @ts-ignore
-    req.auth = await organizationService.getOrgByApiKey(req.params.id);
+    req.auth = await resolveAuth(req.params.id);
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');

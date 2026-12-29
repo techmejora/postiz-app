@@ -73,7 +73,11 @@ export class AuthMiddleware implements NestMiddleware {
       }
 
       // a reset link or an activation link is not a session
-      if (payload.type === 'forgot' || payload.activated === false) {
+      if (
+        payload.type === 'forgot' ||
+        payload.type === 'totp' ||
+        payload.activated === false
+      ) {
         throw new HttpForbiddenException();
       }
 
@@ -167,6 +171,14 @@ export class AuthMiddleware implements NestMiddleware {
 
       if (!setOrg.apiKey) {
         await this._organizationService.updateApiKey(setOrg.id);
+      }
+
+      await this._organizationService.expireGrace(setOrg.id);
+      const refreshed = await this._organizationService.getOrgByIdWithSubscription(
+        setOrg.id
+      );
+      if (refreshed) {
+        Object.assign(setOrg, refreshed);
       }
 
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
